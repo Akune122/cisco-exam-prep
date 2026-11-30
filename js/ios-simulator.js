@@ -2020,74 +2020,988 @@ interface g0/0/1
     return `% Invalid input detected at '^' marker. (Mode actuel : "${getPromptString(state)}" — vérifiez la syntaxe ou cliquez sur "Indice")`;
   }
 
-  function autocompleteIosInput(state, currentVal) {
-    const val = currentVal.trimStart();
-    const dict = [
-      'enable',
-      'configure terminal',
-      'hostname ',
-      'no ip domain-lookup',
-      'enable secret ',
-      'service password-encryption',
-      'ip domain-name ',
-      'crypto key generate rsa',
-      'aaa new-model',
-      'aaa authentication login default local',
-      'aaa authentication login SSH-LOGIN local',
-      'line console 0',
-      'line vty 0 4',
-      'login authentication ',
-      'logging synchronous',
-      'transport input ssh',
-      'interface range g1/0/1-10',
-      'interface range g1/0/21-22',
-      'interface g0/0/1.10',
-      'interface tunnel 0',
-      'encapsulation dot1Q 10',
-      'ip dhcp excluded-address ',
-      'ip dhcp pool LAN',
-      'ip dhcp snooping',
-      'ip dhcp snooping vlan 10,20',
-      'ip dhcp snooping trust',
-      'ip arp inspection vlan 10,20',
-      'ip arp inspection trust',
-      'spanning-tree mode rapid-pvst',
-      'spanning-tree vlan 10 root primary',
-      'spanning-tree portfast',
-      'spanning-tree bpduguard enable',
-      'switchport mode access',
-      'switchport mode trunk',
-      'switchport port-security',
-      'switchport port-security maximum 2',
-      'switchport port-security mac-address sticky',
-      'switchport port-security violation restrict',
-      'channel-group 1 mode active',
-      'standby version 2',
-      'router ospf 1',
-      'router eigrp 100',
-      'router bgp 65001',
-      'default-information originate',
-      'ip access-list extended FILTRE_WAN',
-      'ip nat inside source list 1 interface s0/1/0 overload',
-      'ip nat inside source static ',
-      'tunnel source s0/1/0',
-      'tunnel destination ',
-      'tunnel mode gre ip',
-      'crypto isakmp policy 10',
-      'crypto isakmp key vpnpa55 address ',
-      'crypto ipsec transform-set VPN-SET esp-aes esp-sha-hmac',
-      'crypto map VPN-MAP 10 ipsec-isakmp',
-      'ip vrf CLIENT_A',
-      'ip vrf forwarding CLIENT_A',
-      'ntp server 10.1.1.100',
-      'service timestamps log datetime msec',
-      'logging host 10.1.1.200',
-      'logging trap informational',
-      'snmp-server group ADMIN v3 priv',
-      'snmp-server user USER1 ADMIN v3 auth sha '
+  // ===========================================================================
+  // 4. ARBRE SYNTAXIQUE CISCO IOS (Autocomplétion TAB & Aide contextuelle "?")
+  // ===========================================================================
+
+  function kw(token, desc, children = [], cr = false) {
+    return { token, desc, isParam: false, cr, children };
+  }
+
+  function param(token, desc, children = [], cr = false) {
+    return { token, desc, isParam: true, cr, children };
+  }
+
+  const SHOW_TREE = [
+    kw('ip', 'IP information', [
+      kw('interface', 'IP interface status and configuration', [
+        kw('brief', 'Brief summary of IP status and configuration', [], true)
+      ], true),
+      kw('route', 'IP routing table', [
+        kw('ospf', 'Display OSPF routes only', [], true)
+      ], true),
+      kw('ospf', 'OSPF information', [
+        kw('neighbor', 'Neighbor list', [], true),
+        kw('interface', 'Interface information', [], true)
+      ], true),
+      kw('bgp', 'BGP information', [
+        kw('summary', 'Summary of BGP neighbor status', [], true)
+      ], true),
+      kw('dhcp', 'DHCP information', [
+        kw('snooping', 'DHCP snooping status and trusted ports', [], true)
+      ]),
+      kw('nat', 'IP NAT information', [
+        kw('translations', 'Translation entries', [], true),
+        kw('statistics', 'Translation statistics', [], true)
+      ])
+    ]),
+    kw('running-config', 'Current operating configuration', [], true),
+    kw('vlan', 'VTP VLAN status', [
+      kw('brief', 'VTP all VLAN status in brief', [], true)
+    ], true),
+    kw('interfaces', 'Interface status and configuration', [
+      kw('trunk', 'Show interface trunk information', [], true)
+    ]),
+    kw('etherchannel', 'EtherChannel information', [
+      kw('summary', 'One-line summary per channel-group', [], true)
+    ], true),
+    kw('standby', 'Hot Standby Router Protocol (HSRP) information', [
+      kw('brief', 'Brief output of standby state', [], true)
+    ], true),
+    kw('port-security', 'Show secure port information', [], true),
+    kw('crypto', 'Encryption module information', [
+      kw('isakmp', 'ISAKMP status', [kw('sa', 'ISAKMP Security Associations', [], true)], true),
+      kw('ipsec', 'IPsec status', [kw('sa', 'IPsec Security Associations', [], true)], true)
+    ], true),
+    kw('version', 'System hardware and software status', [], true)
+  ];
+
+  function buildInterfaceNamesBranch(state) {
+    const dynamicIfs = Object.keys(state.interfaces || {}).map(ifName =>
+      kw(ifName, `Interface ${ifName}`, [], true)
+    );
+    return [
+      ...dynamicIfs,
+      kw('GigabitEthernet0/0/0', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('GigabitEthernet0/0/1', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('GigabitEthernet0/0/1.10', 'GigabitEthernet Subinterface 802.1Q', [], true),
+      kw('GigabitEthernet0/0', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('GigabitEthernet0/1', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('GigabitEthernet0/24', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('GigabitEthernet1/0/1', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('GigabitEthernet1/0/24', 'GigabitEthernet IEEE 802.3z', [], true),
+      kw('Serial0/1/0', 'Serial WAN interface', [], true),
+      kw('Loopback0', 'Loopback interface', [], true),
+      kw('Port-channel1', 'Ethernet Channel of interfaces', [], true),
+      kw('Tunnel0', 'Tunnel interface (GRE/IPsec)', [], true),
+      kw('vlan', 'Catalyst Vlans (SVI)', [
+        param('<1-4094>', 'Vlan interface number (ex: 1, 10)', [], true)
+      ]),
+      kw('range', 'Interface range command', [
+        param('g1/0/1-10', 'Port range (ex: g1/0/1-10, g1/0/21-22, gi0/1 - 2)', [], true)
+      ])
     ];
-    const match = dict.find(c => c.toLowerCase().startsWith(val.toLowerCase()) && c.length > val.length);
-    return match || currentVal;
+  }
+
+  function getCommandTreeForMode(state) {
+    if (state.kind === 'pc') {
+      return [
+        kw('ipconfig', 'Display IPv4 address, mask and default gateway', [
+          kw('/all', 'Display full TCP/IP configuration', [], true)
+        ], true),
+        kw('ping', 'Send ICMP Echo request to target IP', [
+          param('A.B.C.D', 'Destination IPv4 address', [], true)
+        ]),
+        kw('tracert', 'Trace route to target IP', [
+          param('A.B.C.D', 'Destination IPv4 address', [], true)
+        ]),
+        kw('arp', 'Display ARP cache', [
+          kw('-a', 'Show current ARP entries', [], true)
+        ]),
+        kw('clear', 'Clear terminal screen', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'user') {
+      return [
+        kw('enable', 'Turn on privileged commands', [], true),
+        kw('show', 'Show running system information', SHOW_TREE),
+        kw('ping', 'Send echo messages', [
+          param('A.B.C.D', 'Target IP address', [], true)
+        ]),
+        kw('exit', 'Disconnect from console', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'exec') {
+      return [
+        kw('configure', 'Enter configuration mode', [
+          kw('terminal', 'Configure from the terminal', [], true)
+        ]),
+        kw('show', 'Show running system information', SHOW_TREE),
+        kw('copy', 'Copy from one file to another', [
+          kw('running-config', 'Copy from current system configuration', [
+            kw('startup-config', 'Copy to startup configuration (NVRAM)', [], true)
+          ])
+        ]),
+        kw('write', 'Write running configuration to memory (NVRAM)', [
+          kw('memory', 'Write to NV memory', [], true)
+        ], true),
+        kw('ping', 'Send echo messages', [
+          param('A.B.C.D', 'Target IP address', [], true)
+        ]),
+        kw('disable', 'Turn off privileged commands', [], true),
+        kw('clear', 'Clear terminal screen', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-vlan') {
+      return [
+        kw('name', 'Ascii name of the VLAN', [
+          param('WORD', 'The ASCII name for the VLAN (ex: ADMIN, USERS, SERVERS)', [], true)
+        ]),
+        kw('exit', 'Apply changes and exit from VLAN submode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-line') {
+      return [
+        kw('password', 'Set a password for the line', [
+          param('WORD', 'The cleartext line password', [], true)
+        ]),
+        kw('login', 'Enable password checking', [
+          kw('local', 'Local password checking (username/secret)', [], true),
+          kw('authentication', 'Authentication parameters through AAA', [
+            kw('default', 'Use the default AAA authentication list', [], true),
+            param('WORD', 'Named AAA authentication list (ex: SSH-LOGIN)', [], true)
+          ])
+        ], true),
+        kw('logging', 'Modify message logging facilities', [
+          kw('synchronous', 'Synchronized message output', [], true)
+        ]),
+        kw('transport', 'Define transport protocols for line', [
+          kw('input', 'Define which protocols to use when connecting to the terminal server', [
+            kw('ssh', 'TCP/IP SSH protocol', [], true),
+            kw('telnet', 'TCP/IP Telnet protocol', [], true),
+            kw('all', 'All protocols', [], true),
+            kw('none', 'No protocols', [], true)
+          ])
+        ]),
+        kw('exec-timeout', 'Set the EXEC timeout', [
+          param('<0-35791>', 'Timeout in minutes (ex: 6)', [
+            param('<0-2147483>', 'Timeout in seconds', [], true)
+          ], true)
+        ]),
+        kw('access-class', 'Filter connections based on an IP access list', [
+          param('<1-199>', 'IP access list number or name (ex: 10)', [
+            kw('in', 'Filter incoming connections', [], true),
+            kw('out', 'Filter outgoing connections', [], true)
+          ])
+        ]),
+        kw('exit', 'Exit from line configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-dhcp') {
+      return [
+        kw('network', 'Network number and mask for DHCP pool', [
+          param('A.B.C.D', 'Network number (ex: 192.168.10.0)', [
+            param('A.B.C.D', 'Subnet mask (ex: 255.255.255.0)', [], true)
+          ])
+        ]),
+        kw('default-router', 'Default routers (Default Gateway)', [
+          param('A.B.C.D', 'Default router IPv4 address (ex: 192.168.10.1)', [], true)
+        ]),
+        kw('dns-server', 'DNS servers', [
+          param('A.B.C.D', 'DNS server IPv4 address (ex: 8.8.8.8)', [], true)
+        ]),
+        kw('exit', 'Exit from DHCP pool configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-ext-nacl') {
+      return [
+        kw('permit', 'Specify packets to forward', [
+          kw('tcp', 'Transmission Control Protocol', [
+            kw('host', 'A single source host', [
+              param('A.B.C.D', 'Source host IP (ex: 192.168.1.10)', [
+                kw('host', 'A single destination host', [
+                  param('A.B.C.D', 'Destination host IP (ex: 64.101.255.254)', [
+                    kw('eq', 'Match only packets on a given port number', [
+                      param('PORT', 'Port number (ex: 443, 80, 22)', [], true)
+                    ])
+                  ])
+                ])
+              ])
+            ]),
+            kw('any', 'Any source host', [kw('any', 'Any destination host', [], true)])
+          ]),
+          kw('ip', 'Any Internet Protocol', [
+            kw('any', 'Any source host', [
+              kw('any', 'Any destination host', [], true)
+            ])
+          ]),
+          kw('icmp', 'Internet Control Message Protocol', [
+            kw('any', 'Any source host', [kw('any', 'Any destination host', [], true)])
+          ])
+        ]),
+        kw('deny', 'Specify packets to reject', [
+          kw('icmp', 'Internet Control Message Protocol', [
+            kw('any', 'Any source host', [
+              kw('any', 'Any destination host', [], true)
+            ])
+          ]),
+          kw('ip', 'Any Internet Protocol', [
+            kw('any', 'Any source host', [
+              kw('any', 'Any destination host', [], true)
+            ])
+          ])
+        ]),
+        kw('exit', 'Exit from access-list configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-isakmp') {
+      return [
+        kw('encryption', 'Set encryption algorithm for protection suite', [
+          kw('aes', 'AES - Advanced Encryption Standard', [
+            kw('128', '128 bit keys', [], true),
+            kw('192', '192 bit keys', [], true),
+            kw('256', '256 bit keys', [], true)
+          ], true),
+          kw('3des', 'Three key triple DES', [], true)
+        ]),
+        kw('authentication', 'Set authentication method for protection suite', [
+          kw('pre-share', 'Pre-Shared Key', [], true),
+          kw('rsa-sig', 'Rivest-Shamir-Adleman Signature', [], true)
+        ]),
+        kw('group', 'Set the Diffie-Hellman group', [
+          kw('2', 'Diffie-Hellman group 2 (1024 bit)', [], true),
+          kw('5', 'Diffie-Hellman group 5 (1536 bit)', [], true),
+          kw('14', 'Diffie-Hellman group 14 (2048 bit)', [], true)
+        ]),
+        kw('hash', 'Set hash algorithm for protection suite', [
+          kw('sha', 'SHA-1', [], true),
+          kw('sha256', 'SHA-256', [], true)
+        ]),
+        kw('exit', 'Exit from ISAKMP protection suite configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-crypto-map') {
+      return [
+        kw('description', 'Description of the crypto map statement policy', [
+          param('LINE', 'Up to 240 characters describing this policy', [], true)
+        ]),
+        kw('set', 'Set values for encryption/decryption', [
+          kw('peer', 'Allowed Encryption/Decryption peer', [
+            param('A.B.C.D', 'IPv4 address of peer (ex: 10.2.2.2, 10.1.1.2)', [], true)
+          ]),
+          kw('transform-set', 'Specify list of transform sets in priority order', [
+            param('WORD', 'Transform-set name (ex: VPN-SET)', [], true)
+          ])
+        ]),
+        kw('match', 'Match values', [
+          kw('address', 'Match address of packet', [
+            param('<100-199>', 'Access-list number or name (ex: 110)', [], true)
+          ])
+        ]),
+        kw('exit', 'Exit from crypto map configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-vrf') {
+      return [
+        kw('rd', 'Specify Route Distinguisher', [
+          param('ASN:nn', 'Route Distinguisher (ex: 65001:1)', [], true)
+        ]),
+        kw('exit', 'Exit from VRF configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-router') {
+      if (state.activeRouterProto === 'ospf') {
+        return [
+          kw('router-id', 'router-id for this OSPF process', [
+            param('A.B.C.D', 'OSPF router-id in IP address format (ex: 1.1.1.1, 2.2.2.2)', [], true)
+          ]),
+          kw('network', 'Enable routing on an IP network', [
+            param('A.B.C.D', 'Network number (ex: 192.168.1.0, 10.0.12.0)', [
+              param('A.B.C.D', 'OSPF wild card bits (ex: 0.0.0.255, 0.0.0.3)', [
+                kw('area', 'Set the OSPF area ID', [
+                  param('<0-4294967295>', 'OSPF area ID as a decimal value (ex: 0, 20)', [], true)
+                ])
+              ])
+            ])
+          ]),
+          kw('passive-interface', 'Suppress routing updates on an interface', buildInterfaceNamesBranch(state)),
+          kw('default-information', 'Control distribution of default information', [
+            kw('originate', 'Distribute a default route (0.0.0.0/0)', [], true)
+          ]),
+          kw('exit', 'Exit from routing protocol configuration mode', [], true),
+          kw('end', 'Exit to Privileged EXEC mode', [], true)
+        ];
+      }
+      if (state.activeRouterProto === 'eigrp') {
+        return [
+          kw('eigrp', 'EIGRP specific commands', [
+            kw('router-id', 'router-id for this EIGRP process', [
+              param('A.B.C.D', 'EIGRP router-id (ex: 1.1.1.1)', [], true)
+            ])
+          ]),
+          kw('network', 'Enable routing on an IP network', [
+            param('A.B.C.D', 'Network number (ex: 192.168.1.0)', [
+              param('A.B.C.D', 'EIGRP wild card bits (ex: 0.0.0.255)', [], true)
+            ], true)
+          ]),
+          kw('no', 'Negate a command or set its defaults', [
+            kw('auto-summary', 'Disable automatic network number summarization', [], true)
+          ]),
+          kw('exit', 'Exit from routing protocol configuration mode', [], true),
+          kw('end', 'Exit to Privileged EXEC mode', [], true)
+        ];
+      }
+      // BGP
+      return [
+        kw('bgp', 'BGP specific commands', [
+          kw('router-id', 'Override configured router identifier', [
+            param('A.B.C.D', 'Manually configured router identifier (ex: 1.1.1.1)', [], true)
+          ])
+        ]),
+        kw('neighbor', 'Specify a neighbor router', [
+          param('A.B.C.D', 'Neighbor IPv4 address (ex: 10.1.1.2, 203.0.113.2)', [
+            kw('remote-as', 'Specify a BGP neighbor AS number', [
+              param('<1-65535>', 'AS of remote neighbor (ex: 65002, 65001)', [], true)
+            ]),
+            kw('update-source', 'Source of routing updates', buildInterfaceNamesBranch(state)),
+            kw('next-hop-self', 'Disable the next hop calculation for this neighbor', [], true)
+          ])
+        ]),
+        kw('network', 'Specify a network to announce via BGP', [
+          param('A.B.C.D', 'Network number (ex: 192.168.1.0)', [
+            kw('mask', 'Network mask', [
+              param('A.B.C.D', 'Network mask (ex: 255.255.255.0)', [], true)
+            ])
+          ])
+        ]),
+        kw('exit', 'Exit from routing protocol configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    if (state.cliMode === 'config-if' || state.cliMode === 'config-subif') {
+      return [
+        kw('ip', 'Interface Internet Protocol config commands', [
+          kw('address', 'Set the IP address of an interface', [
+            param('A.B.C.D', 'IP address (ex: 192.168.1.1)', [
+              param('A.B.C.D', 'IP subnet mask (ex: 255.255.255.0)', [], true)
+            ])
+          ]),
+          kw('access-group', 'Specify access control for packets', [
+            param('WORD', 'Access-list name or number (ex: FILTRE_WAN)', [
+              kw('in', 'inbound packets', [], true),
+              kw('out', 'outbound packets', [], true)
+            ])
+          ]),
+          kw('dhcp', 'Configure DHCP parameters for this interface', [
+            kw('snooping', 'DHCP Snooping configuration', [
+              kw('trust', 'DHCP Snooping trust config', [], true)
+            ])
+          ]),
+          kw('arp', 'Configure ARP parameters', [
+            kw('inspection', 'Arp Inspection configuration', [
+              kw('trust', 'Configure Trust state', [], true)
+            ])
+          ]),
+          kw('helper-address', 'Specify a destination address for UDP broadcasts (DHCP relay)', [
+            param('A.B.C.D', 'IP destination address (ex: 10.0.0.254)', [], true)
+          ]),
+          kw('nat', 'NAT interface commands', [
+            kw('inside', 'Inside interface for address translation', [], true),
+            kw('outside', 'Outside interface for address translation', [], true)
+          ]),
+          kw('ospf', 'OSPF interface commands', [
+            kw('cost', 'Interface cost', [param('<1-65535>', 'Cost value (ex: 50)', [], true)]),
+            kw('hello-interval', 'Time between HELLO packets', [param('<1-65535>', 'Seconds (ex: 5)', [], true)]),
+            kw('dead-interval', 'Interval after which a neighbor is declared dead', [param('<1-65535>', 'Seconds (ex: 20)', [], true)])
+          ]),
+          kw('vrf', 'VPN Routing/Forwarding parameters on the interface', [
+            kw('forwarding', 'Configure forwarding table', [
+              param('WORD', 'VRF name (ex: CLIENT_A)', [], true)
+            ])
+          ])
+        ]),
+        kw('no', 'Negate a command or set its defaults', [
+          kw('shutdown', 'Enable the selected interface', [], true)
+        ]),
+        kw('shutdown', 'Shutdown the selected interface', [], true),
+        kw('description', 'Interface specific description', [
+          param('LINE', 'Up to 200 characters describing this interface', [], true)
+        ]),
+        kw('encapsulation', 'Set encapsulation type for an interface', [
+          kw('dot1Q', 'IEEE 802.1Q Virtual LAN', [
+            param('<1-4094>', 'IEEE 802.1Q VLAN ID (ex: 10)', [], true)
+          ])
+        ]),
+        kw('switchport', 'Set switching mode characteristics', [
+          kw('mode', 'Set trunking mode of the interface', [
+            kw('access', 'Set trunking mode to ACCESS unconditionally', [], true),
+            kw('trunk', 'Set trunking mode to TRUNK unconditionally', [], true)
+          ]),
+          kw('access', 'Set access mode characteristics of the interface', [
+            kw('vlan', 'Set VLAN when interface is in access mode', [
+              param('<1-4094>', 'VLAN ID of the VLAN when this port is in access mode (ex: 10)', [], true)
+            ])
+          ]),
+          kw('trunk', 'Set trunking characteristics of the interface', [
+            kw('native', 'Set trunking native characteristics when interface is in trunking mode', [
+              kw('vlan', 'Set native VLAN when interface is in trunking mode', [
+                param('<1-4094>', 'VLAN ID of the native VLAN (ex: 99)', [], true)
+              ])
+            ]),
+            kw('allowed', 'Set allowed VLAN characteristics when interface is in trunking mode', [
+              kw('vlan', 'Set allowed VLANs when interface is in trunking mode', [
+                param('VLAN-LIST', 'VLAN IDs of the allowed VLANs (ex: 10,20,99)', [], true)
+              ])
+            ])
+          ]),
+          kw('nonegotiate', 'Device will not engage in negotiation protocol on this interface (DTP off)', [], true),
+          kw('port-security', 'Security related command', [
+            kw('maximum', 'Max secure addresses', [
+              param('<1-4097>', 'Maximum addresses (ex: 2)', [], true)
+            ]),
+            kw('mac-address', 'Secure mac address', [
+              kw('sticky', 'Configure dynamic secure addresses as sticky', [], true)
+            ]),
+            kw('violation', 'Security violation mode', [
+              kw('protect', 'Security violation protect mode', [], true),
+              kw('restrict', 'Security violation restrict mode', [], true),
+              kw('shutdown', 'Security violation shutdown mode', [], true)
+            ])
+          ], true)
+        ]),
+        kw('spanning-tree', 'Spanning Tree Subsystem', [
+          kw('portfast', 'Enable an interface to move directly to forwarding on link up', [], true),
+          kw('bpduguard', 'Don\'t accept BPDUs on this interface', [
+            kw('enable', 'Enable BPDU guard for this interface', [], true)
+          ])
+        ]),
+        kw('channel-group', 'EtherChannel/port bundling configuration', [
+          param('<1-64>', 'Channel group number (ex: 1)', [
+            kw('mode', 'EtherChannel Mode of the interface', [
+              kw('active', 'Enable LACP unconditionally', [], true),
+              kw('passive', 'Enable LACP only if a LACP device is detected', [], true),
+              kw('desirable', 'Enable PAgP unconditionally', [], true),
+              kw('auto', 'Enable PAgP only if a PAgP device is detected', [], true),
+              kw('on', 'Enable EtherChannel only (Static)', [], true)
+            ])
+          ])
+        ]),
+        kw('standby', 'HSRP interface configuration commands', [
+          kw('version', 'HSRP version', [
+            kw('1', 'HSRPv1', [], true),
+            kw('2', 'HSRPv2', [], true)
+          ]),
+          param('<0-4095>', 'HSRP group number (ex: 1, 10)', [
+            kw('ip', 'Enable HSRP and set the virtual IP address', [
+              param('A.B.C.D', 'Virtual IPv4 address (ex: 192.168.1.254)', [], true)
+            ]),
+            kw('priority', 'Priority value', [
+              param('<0-255>', 'Priority value (default 100, ex: 110, 150)', [], true)
+            ]),
+            kw('preempt', 'Overthrow lower priority Active routers', [], true)
+          ])
+        ]),
+        kw('tunnel', 'Protocol-over-Protocol tunneling', [
+          kw('source', 'Source of tunnel packets', buildInterfaceNamesBranch(state)),
+          kw('destination', 'Destination of tunnel packets', [
+            param('A.B.C.D', 'IP address of remote tunnel endpoint (ex: 209.165.122.2)', [], true)
+          ]),
+          kw('mode', 'Tunnel encapsulation method', [
+            kw('gre', 'Generic route encapsulation protocol', [
+              kw('ip', 'Over IPv4', [], true)
+            ])
+          ])
+        ]),
+        kw('crypto', 'Encryption module', [
+          kw('map', 'Assign a crypto map to the interface', [
+            param('WORD', 'Crypto map name (ex: VPN-MAP)', [], true)
+          ])
+        ]),
+        kw('do', 'To run exec commands in config mode', [
+          kw('show', 'Show running system information', SHOW_TREE),
+          kw('write', 'Save running configuration', [], true)
+        ]),
+        kw('exit', 'Exit from interface configuration mode', [], true),
+        kw('end', 'Exit to Privileged EXEC mode', [], true)
+      ];
+    }
+
+    // Mode GLOBAL CONFIG (Switch(config)#)
+    return [
+      kw('hostname', 'Set system\'s network name', [
+        param('WORD', 'This system\'s network name (ex: R1, SW1)', [], true)
+      ]),
+      kw('no', 'Negate a command or set its defaults', [
+        kw('ip', 'Global IP configuration subcommands', [
+          kw('domain-lookup', 'Enable IP Domain Name System hostname translation', [], true)
+        ])
+      ]),
+      kw('enable', 'Modify enable password parameters', [
+        kw('secret', 'Assign the privileged level secret', [
+          param('WORD', 'The UNENCRYPTED (cleartext) \'enable\' secret', [], true)
+        ])
+      ]),
+      kw('service', 'Modify use of network based services', [
+        kw('password-encryption', 'Encrypt system passwords', [], true),
+        kw('timestamps', 'Timestamp debug/log messages', [
+          kw('log', 'Timestamp log messages', [
+            kw('datetime', 'Timestamp with date and time', [
+              kw('msec', 'Include milliseconds in timestamp', [], true)
+            ], true)
+          ])
+        ])
+      ]),
+      kw('banner', 'Define a login banner', [
+        kw('motd', 'Set Message of the Day banner', [
+          param('#MESSAGE#', 'c banner-text c, where \'c\' is a delimiting character', [], true)
+        ])
+      ]),
+      kw('username', 'Establish User Name Authentication', [
+        param('WORD', 'User name (ex: Admin1, admin)', [
+          kw('secret', 'Specify the secret for the user', [
+            param('WORD', 'The UNENCRYPTED user secret', [], true)
+          ])
+        ])
+      ]),
+      kw('aaa', 'Authentication, Authorization and Accounting', [
+        kw('new-model', 'Enable NEW access control commands and functions', [], true),
+        kw('authentication', 'Authentication configurations parameters', [
+          kw('login', 'Set authentication lists for logins', [
+            kw('default', 'The default authentication list', [
+              kw('local', 'Use local username authentication', [], true)
+            ]),
+            param('WORD', 'Named authentication list (ex: SSH-LOGIN)', [
+              kw('local', 'Use local username authentication', [], true)
+            ])
+          ])
+        ])
+      ]),
+      kw('crypto', 'Encryption module', [
+        kw('key', 'Long term key operations', [
+          kw('generate', 'Generate new keys', [
+            kw('rsa', 'Generate RSA keys', [
+              kw('general-keys', 'Generate a general purpose RSA key pair', [
+                kw('modulus', 'Provide number of modulus bits on the command line', [
+                  param('<512-4096>', 'Size of key modulus (ex: 2048)', [], true)
+                ])
+              ], true)
+            ], true)
+          ])
+        ]),
+        kw('isakmp', 'Modify ISAKMP (IKE Phase 1) parameters', [
+          kw('policy', 'Set policy for an ISAKMP protection suite', [
+            param('<1-10000>', 'Priority of protection suite (ex: 10)', [], true)
+          ]),
+          kw('key', 'Set pre-shared key for remote peer', [
+            param('WORD', 'Pre-shared key (ex: vpnpa55)', [
+              kw('address', 'Specify peer by IPv4 address', [
+                param('A.B.C.D', 'Peer IPv4 address (ex: 10.2.2.2, 10.1.1.2)', [], true)
+              ])
+            ])
+          ])
+        ]),
+        kw('ipsec', 'Configure IPsec (IKE Phase 2) policy', [
+          kw('transform-set', 'Define transform and settings', [
+            param('WORD', 'Transform-set name (ex: VPN-SET)', [
+              kw('esp-aes', 'ESP with AES encryption', [
+                kw('esp-sha-hmac', 'ESP with SHA-1 HMAC authentication', [], true)
+              ])
+            ])
+          ])
+        ]),
+        kw('map', 'Enter crypto map configuration', [
+          param('WORD', 'Crypto map tag (ex: VPN-MAP)', [
+            param('<1-65535>', 'Sequence to insert into crypto map entry (ex: 10)', [
+              kw('ipsec-isakmp', 'IKE will be used to set up the IPsec SAs', [], true)
+            ])
+          ])
+        ])
+      ]),
+      kw('interface', 'Select an interface to configure', buildInterfaceNamesBranch(state)),
+      kw('vlan', 'Vlan commands', [
+        param('<1-4094>', 'ISL VLAN index (ex: 10, 20)', [], true)
+      ]),
+      kw('spanning-tree', 'Spanning Tree Subsystem', [
+        kw('mode', 'Spanning tree operating mode', [
+          kw('rapid-pvst', 'Per-Vlan rapid spanning tree mode (802.1w)', [], true),
+          kw('pvst', 'Per-Vlan spanning tree mode', [], true),
+          kw('mst', 'Multiple spanning tree mode (802.1s)', [], true)
+        ]),
+        kw('vlan', 'VLAN Switch Spanning Tree', [
+          param('VLAN-LIST', 'VLAN range (ex: 10)', [
+            kw('root', 'Configure switch as root', [
+              kw('primary', 'Configure this switch as primary root for this spanning tree', [], true),
+              kw('secondary', 'Configure switch as secondary root', [], true)
+            ])
+          ])
+        ])
+      ]),
+      kw('ip', 'Global IP configuration subcommands', [
+        kw('domain-name', 'Define the default domain name', [
+          param('WORD', 'Default domain name (ex: ccnp.com, cisco.com)', [], true)
+        ]),
+        kw('default-gateway', 'Specify default gateway (if not routing IP)', [
+          param('A.B.C.D', 'IP address of default gateway (ex: 192.168.1.1)', [], true)
+        ]),
+        kw('routing', 'Enable IP routing on Layer 3 switch', [], true),
+        kw('route', 'Establish static routes', [
+          param('A.B.C.D', 'Destination prefix (ex: 192.168.2.0, 0.0.0.0)', [
+            param('A.B.C.D', 'Destination prefix mask (ex: 255.255.255.0, 0.0.0.0)', [
+              param('A.B.C.D', 'Forwarding router\'s address (ex: 10.10.10.2)', [], true)
+            ])
+          ])
+        ]),
+        kw('dhcp', 'Configure DHCP server and relay parameters', [
+          kw('excluded-address', 'Prevent DHCP from assigning certain addresses', [
+            param('A.B.C.D', 'Low IP address (ex: 192.168.10.1)', [
+              param('A.B.C.D', 'High IP address (ex: 192.168.10.10)', [], true)
+            ], true)
+          ]),
+          kw('pool', 'Configure DHCP address pools', [
+            param('WORD', 'Pool name (ex: LAN)', [], true)
+          ]),
+          kw('snooping', 'DHCP Snooping', [
+            kw('vlan', 'DHCP Snooping vlan', [
+              param('VLAN-LIST', 'DHCP Snooping vlan numbers (ex: 10,20)', [], true)
+            ])
+          ], true)
+        ]),
+        kw('arp', 'Global ARP configuration subcommands', [
+          kw('inspection', 'Arp Inspection configuration', [
+            kw('vlan', 'Enable Arp Inspection on vlans', [
+              param('VLAN-LIST', 'VLAN list (ex: 10,20)', [], true)
+            ])
+          ])
+        ]),
+        kw('access-list', 'Named access-list', [
+          kw('extended', 'Extended Access List', [
+            param('WORD', 'Access-list name (ex: FILTRE_WAN)', [], true)
+          ]),
+          kw('standard', 'Standard Access List', [
+            param('WORD', 'Access-list name', [], true)
+          ])
+        ]),
+        kw('nat', 'NAT configuration commands', [
+          kw('inside', 'Inside address translation', [
+            kw('source', 'Source address translation', [
+              kw('list', 'Specify access list describing local addresses', [
+                param('<1-199>', 'Access list number for local addresses (ex: 1)', [
+                  kw('interface', 'Specify interface for global address', [
+                    param('INTERFACE', 'External WAN interface (ex: s0/1/0)', [
+                      kw('overload', 'Overload an address translation (PAT)', [], true)
+                    ])
+                  ])
+                ])
+              ]),
+              kw('static', 'Specify static local->global mapping', [
+                param('A.B.C.D', 'Inside local IP address (ex: 192.168.1.3)', [
+                  param('A.B.C.D', 'Inside global IP address (ex: 209.165.200.230)', [], true)
+                ])
+              ])
+            ])
+          ])
+        ]),
+        kw('vrf', 'Configure an IP VPN Routing/Forwarding instance', [
+          param('WORD', 'VPN Routing/Forwarding instance name (ex: CLIENT_A)', [], true)
+        ]),
+        kw('ssh', 'Configure ssh options', [
+          kw('version', 'Specify protocol version to be supported', [
+            kw('2', 'Protocol version 2 only', [], true)
+          ]),
+          kw('time-out', 'Specify SSH time-out interval', [
+            param('<1-120>', 'Time-out interval in seconds (ex: 60)', [], true)
+          ]),
+          kw('authentication-retries', 'Specify number of authentication retries', [
+            param('<0-5>', 'Number of retries (ex: 3)', [], true)
+          ])
+        ])
+      ]),
+      kw('access-list', 'Add an access list entry', [
+        param('<1-99>', 'IP standard access list (ex: 1, 10)', [
+          kw('permit', 'Specify packets to forward', [
+            kw('host', 'A single host address', [
+              param('A.B.C.D', 'Host address', [], true)
+            ]),
+            param('A.B.C.D', 'Address to match (ex: 192.168.1.0)', [
+              param('A.B.C.D', 'Wildcard bits (ex: 0.0.0.255)', [], true)
+            ])
+          ])
+        ]),
+        param('<100-199>', 'IP extended access list (ex: 110)', [
+          kw('permit', 'Specify packets to forward', [
+            kw('ip', 'Any Internet Protocol', [
+              param('A.B.C.D', 'Source address (ex: 192.168.1.0)', [
+                param('A.B.C.D', 'Source wildcard (ex: 0.0.0.255)', [
+                  param('A.B.C.D', 'Destination address (ex: 192.168.3.0)', [
+                    param('A.B.C.D', 'Destination wildcard (ex: 0.0.0.255)', [], true)
+                  ])
+                ])
+              ])
+            ])
+          ])
+        ])
+      ]),
+      kw('router', 'Enable a routing process', [
+        kw('ospf', 'Open Shortest Path First (OSPF)', [
+          param('<1-65535>', 'Process ID (ex: 1)', [], true)
+        ]),
+        kw('eigrp', 'Enhanced Interior Gateway Routing Protocol (EIGRP)', [
+          param('<1-65535>', 'Autonomous System ID (ex: 100)', [], true)
+        ]),
+        kw('bgp', 'Border Gateway Protocol (BGP)', [
+          param('<1-65535>', 'Autonomous System number (ex: 65001, 65002)', [], true)
+        ])
+      ]),
+      kw('line', 'Configure a terminal line', [
+        kw('console', 'Primary terminal line', [
+          kw('0', 'First line number', [], true)
+        ]),
+        kw('vty', 'Virtual terminal', [
+          kw('0', 'First line number', [
+            kw('4', 'Last line number (Router)', [], true),
+            kw('15', 'Last line number (Switch)', [], true)
+          ])
+        ])
+      ]),
+      kw('ntp', 'Configure NTP', [
+        kw('server', 'Configure NTP server', [
+          param('A.B.C.D', 'IP address of peer (ex: 10.1.1.100)', [], true)
+        ])
+      ]),
+      kw('logging', 'Modify message logging facilities', [
+        kw('host', 'Set syslog server IP address', [
+          param('A.B.C.D', 'IP address of the syslog server (ex: 10.1.1.200)', [], true)
+        ]),
+        kw('trap', 'Set syslog server logging level', [
+          kw('emergencies', 'System is unusable (severity=0)', [], true),
+          kw('alerts', 'Immediate action needed (severity=1)', [], true),
+          kw('critical', 'Critical conditions (severity=2)', [], true),
+          kw('errors', 'Error conditions (severity=3)', [], true),
+          kw('warnings', 'Warning conditions (severity=4)', [], true),
+          kw('notifications', 'Normal but significant conditions (severity=5)', [], true),
+          kw('informational', 'Informational messages (severity=6)', [], true),
+          kw('debugging', 'Debugging messages (severity=7)', [], true)
+        ])
+      ]),
+      kw('snmp-server', 'Modify SNMP engine parameters', [
+        kw('group', 'Define a User Security Model group', [
+          param('WORD', 'Name of the group (ex: ADMIN)', [
+            kw('v3', 'group using the User Security Model (SNMPv3)', [
+              kw('priv', 'group using authPriv Security Level', [], true),
+              kw('auth', 'group using authNoPriv Security Level', [], true),
+              kw('noauth', 'group using noAuthNoPriv Security Level', [], true)
+            ])
+          ])
+        ]),
+        kw('user', 'Define a user who can access the SNMP engine', [
+          param('WORD', 'Name of the user (ex: USER1)', [
+            param('WORD', 'Name of the group (ex: ADMIN)', [
+              kw('v3', 'user using SNMPv3', [
+                kw('auth', 'authentication parameters for the user', [
+                  kw('sha', 'Use HMAC SHA algorithm for authentication', [
+                    param('WORD', 'Authentication password', [
+                      kw('priv', 'encryption parameters for the user', [
+                        kw('aes', 'Use AES algorithm for encryption', [
+                          kw('128', 'Use 128 bit AES algorithm', [
+                            param('WORD', 'Privacy password', [], true)
+                          ])
+                        ])
+                      ])
+                    ])
+                  ])
+                ])
+              ])
+            ])
+          ])
+        ])
+      ]),
+      kw('security', 'Infra Security', [
+        kw('password', 'Password security settings', [
+          kw('min-length', 'Minimum length for all user/enable passwords', [
+            param('<1-16>', 'Minimum length (ex: 10)', [], true)
+          ])
+        ])
+      ]),
+      kw('login', 'Enable secure login checking', [
+        kw('block-for', 'Set quiet-mode active time period', [
+          param('<1-65535>', 'Number of seconds to block logins (ex: 180)', [
+            kw('attempts', 'Set maximum number of fail attempts', [
+              param('<1-65535>', 'Number of attempts (ex: 4)', [
+                kw('within', 'Set time period for watch-mode', [
+                  param('<1-65535>', 'Watch period in seconds (ex: 120)', [], true)
+                ])
+              ])
+            ])
+          ])
+        ]),
+        kw('delay', 'Set delay between successive fail login', [
+          param('<1-10>', 'Delay in seconds (ex: 2)', [], true)
+        ])
+      ]),
+      kw('do', 'To run exec commands in config mode', [
+        kw('show', 'Show running system information', SHOW_TREE),
+        kw('write', 'Save running configuration', [], true)
+      ]),
+      kw('exit', 'Exit from configure mode', [], true),
+      kw('end', 'Exit to Privileged EXEC mode', [], true)
+    ];
+  }
+
+  // Descend dans l'arbre syntaxique selon les mots déjà validés (avant le mot en cours)
+  function resolveTreeNodes(state, completedTokens) {
+    let currentNodes = getCommandTreeForMode(state);
+    let allowCr = false;
+
+    for (const rawTok of completedTokens) {
+      const tokLower = rawTok.toLowerCase();
+      // 1. Chercher une correspondance exacte ou par préfixe unique sur un mot-clé
+      const exactKw = currentNodes.find(n => !n.isParam && n.token.toLowerCase() === tokLower);
+      const prefixKws = currentNodes.filter(n => !n.isParam && n.token.toLowerCase().startsWith(tokLower));
+      let matchedNode = exactKw || (prefixKws.length === 1 ? prefixKws[0] : null);
+
+      // 2. Sinon, chercher un paramètre variable (isParam: true)
+      if (!matchedNode) {
+        matchedNode = currentNodes.find(n => n.isParam);
+      }
+
+      if (!matchedNode) {
+        return { nodes: [], allowCr: false, unrecognized: true };
+      }
+
+      allowCr = Boolean(matchedNode.cr);
+      currentNodes = matchedNode.children || [];
+    }
+
+    return { nodes: currentNodes, allowCr, unrecognized: false };
+  }
+
+  // Génère la sortie d'aide contextuelle Cisco IOS lorsque l'utilisateur tape "?"
+  function getContextualHelp(state, currentVal) {
+    if (state.awaitingRsaModulus) {
+      return '  <360-4096>  Choose the size of the key modulus (e.g. 2048)';
+    }
+
+    const hasTrailingSpace = /\s$/.test(currentVal);
+    const trimmed = currentVal.trim();
+    const parts = trimmed ? trimmed.split(/\s+/) : [];
+
+    // Cas 1 : ligne vide ou terminée par un espace -> lister tous les arguments suivants possibles
+    if (parts.length === 0 || hasTrailingSpace) {
+      const { nodes, allowCr, unrecognized } = resolveTreeNodes(state, parts);
+      if (unrecognized || (nodes.length === 0 && !allowCr)) {
+        return '% Unrecognized command';
+      }
+      const lines = nodes.map(n => `  ${n.token.padEnd(22)} ${n.desc}`);
+      if (allowCr) {
+        lines.push(`  ${'<cr>'.padEnd(22)} <cr>`);
+      }
+      return lines.join('\n');
+    }
+
+    // Cas 2 : l'utilisateur tape "?" collé à la fin d'un mot (ex: "sw?" ou "show ip ?")
+    const completed = parts.slice(0, -1);
+    const partial = parts[parts.length - 1].toLowerCase();
+    const { nodes, unrecognized } = resolveTreeNodes(state, completed);
+    if (unrecognized) return '% Unrecognized command';
+
+    const matches = nodes.filter(n => !n.isParam && n.token.toLowerCase().startsWith(partial));
+    if (matches.length === 0) {
+      const paramMatches = nodes.filter(n => n.isParam);
+      if (paramMatches.length > 0) {
+        return paramMatches.map(n => `  ${n.token.padEnd(22)} ${n.desc}`).join('\n');
+      }
+      return '% Unrecognized command';
+    }
+    return matches.map(n => `  ${n.token.padEnd(22)} ${n.desc}`).join('\n');
+  }
+
+  // Calcule le plus long préfixe commun entre plusieurs mots-clés
+  function getCommonPrefix(words) {
+    if (!words.length) return '';
+    let prefix = words[0];
+    for (let i = 1; i < words.length; i++) {
+      while (words[i].toLowerCase().indexOf(prefix.toLowerCase()) !== 0) {
+        prefix = prefix.slice(0, -1);
+        if (!prefix) return '';
+      }
+    }
+    return prefix;
+  }
+
+  // Autocomplétion de la touche Tab (mot par mot, sensible au mode IOS actuel)
+  function autocompleteIosInput(state, currentVal) {
+    if (!currentVal || /\s$/.test(currentVal) || state.awaitingRsaModulus) {
+      return { value: currentVal, output: null };
+    }
+
+    const parts = currentVal.trim().split(/\s+/);
+    const completed = parts.slice(0, -1);
+    const partial = parts[parts.length - 1];
+    const partialLower = partial.toLowerCase();
+
+    const { nodes, unrecognized } = resolveTreeNodes(state, completed);
+    if (unrecognized || !nodes.length) {
+      return { value: currentVal, output: null };
+    }
+
+    const kwMatches = nodes.filter(n => !n.isParam && n.token.toLowerCase().startsWith(partialLower));
+
+    if (kwMatches.length === 0) {
+      return { value: currentVal, output: null };
+    }
+
+    // Aussi étendre les mots précédents qui avaient été abrégés (ex: "sh ip int" + Tab -> "show ip interface ")
+    const expandedCompleted = [];
+    let walkNodes = getCommandTreeForMode(state);
+    for (const rawTok of completed) {
+      const tLow = rawTok.toLowerCase();
+      const exact = walkNodes.find(n => !n.isParam && n.token.toLowerCase() === tLow);
+      const pfx = walkNodes.filter(n => !n.isParam && n.token.toLowerCase().startsWith(tLow));
+      const found = exact || (pfx.length === 1 ? pfx[0] : null);
+      if (found) {
+        expandedCompleted.push(found.token);
+        walkNodes = found.children || [];
+      } else {
+        const paramNode = walkNodes.find(n => n.isParam);
+        expandedCompleted.push(rawTok);
+        walkNodes = paramNode ? paramNode.children || [] : [];
+      }
+    }
+
+    const prefixStr = expandedCompleted.length ? expandedCompleted.join(' ') + ' ' : '';
+
+    if (kwMatches.length === 1) {
+      return {
+        value: `${prefixStr}${kwMatches[0].token} `,
+        output: null
+      };
+    }
+
+    // Plusieurs possibilités : compléter jusqu'au préfixe commun et afficher les choix dans la console
+    const common = getCommonPrefix(kwMatches.map(m => m.token));
+    const optionsLine = kwMatches.map(m => m.token).join('  ');
+    return {
+      value: `${prefixStr}${common || partial}`,
+      output: optionsLine
+    };
   }
 
   window.__IOS_SIMULATOR__ = {
@@ -2099,6 +3013,7 @@ interface g0/0/1
     getLinkVisualState,
     getPromptString,
     processDeviceCommand,
+    getContextualHelp,
     autocompleteIosInput
   };
 })();

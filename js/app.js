@@ -1009,7 +1009,19 @@
       </div>
     `;
 
-    document.getElementById('btn-cli-help').addEventListener('click', () => runCommandInConsole('?'));
+    const triggerInlineHelp = () => {
+      const dev = networkState[activeDeviceId];
+      if (!dev) return;
+      const currentInput = inputEl.value;
+      const promptStr = simEngine.getPromptString(dev);
+      const helpOutput = simEngine.getContextualHelp(dev, currentInput);
+      const out = document.getElementById('cli-output-area');
+      dev.consoleLog += `\n${promptStr} ${currentInput}?\n${helpOutput}`;
+      out.textContent = dev.consoleLog;
+      out.scrollTop = out.scrollHeight;
+    };
+
+    document.getElementById('btn-cli-help').addEventListener('click', () => triggerInlineHelp());
     document.getElementById('btn-cli-clear').addEventListener('click', () => runCommandInConsole('clear'));
     document.getElementById('btn-cli-reset').addEventListener('click', () => loadTp(currentTpIdx));
     document.getElementById('btn-cli-show-run').addEventListener('click', () => {
@@ -1035,6 +1047,12 @@
     document.getElementById('cli-form').addEventListener('submit', e => {
       e.preventDefault();
       const val = inputEl.value;
+      // Si l'utilisateur a quand même tapé une commande finissant par "?" et validé par Entrée
+      if (val.trim().endsWith('?')) {
+        inputEl.value = val.replace(/\?+$/, '');
+        triggerInlineHelp();
+        return;
+      }
       inputEl.value = '';
       if (val.trim()) runCommandInConsole(val);
     });
@@ -1042,9 +1060,25 @@
     inputEl.addEventListener('keydown', e => {
       const dev = networkState[activeDeviceId];
       if (!dev) return;
-      if (e.key === 'Tab') {
+      if (e.key === '?') {
+        // Exactement comme sur un vrai switch Cisco : taper "?" affiche immédiatement les possibilités sans effacer la commande en cours !
         e.preventDefault();
-        inputEl.value = simEngine.autocompleteIosInput(dev, inputEl.value);
+        triggerInlineHelp();
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        const res = simEngine.autocompleteIosInput(dev, inputEl.value);
+        if (typeof res === 'string') {
+          inputEl.value = res;
+        } else if (res) {
+          if (res.output) {
+            const promptStr = simEngine.getPromptString(dev);
+            const out = document.getElementById('cli-output-area');
+            dev.consoleLog += `\n${promptStr} ${inputEl.value}\n${res.output}`;
+            out.textContent = dev.consoleLog;
+            out.scrollTop = out.scrollHeight;
+          }
+          inputEl.value = res.value;
+        }
       } else if (e.key === 'ArrowUp' && dev.history.length > 0) {
         e.preventDefault();
         dev.histIdx = Math.min(dev.histIdx + 1, dev.history.length - 1);
