@@ -205,9 +205,16 @@
     throw new Error('Données du cours introuvables');
   }
 
-  function showView(viewId) {
+  function setActiveNav(navKey) {
+    document.querySelectorAll('.main-nav .nav-link').forEach(link => {
+      link.classList.toggle('active', link.dataset.nav === navKey);
+    });
+  }
+
+  function showView(viewId, navKey = null) {
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
     document.getElementById(viewId)?.classList.add('active');
+    if (navKey) setActiveNav(navKey);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
@@ -230,19 +237,12 @@
   }
 
   // =========================================================================
-  // VUE 1 : Accueil (Sélection de la Certification / Partie : CCNP V9, CCNA 1...)
+  // VUE 1 : PAGE PRINCIPALE (Hub des 3 fonctionnalités : Notions, Simulateur, Quizz)
   // =========================================================================
 
-  async function renderHomeView() {
-    state.session = null;
-    const catalog = await loadCatalog();
-    showView('view-home');
-
-    const gridEl = document.getElementById('categories-home-grid');
-    if (!gridEl) return;
-
-    gridEl.innerHTML = catalog.categories
-      .map((cat, idx) => {
+  function buildCategoryCardsHtml(catalog) {
+    return catalog.categories
+      .map(cat => {
         const catCourses = catalog.courses.filter(c => c.categoryId === cat.id);
         const finalExams = catCourses.filter(c => c.type === 'final' || /final/i.test(c.code));
         const checkpoints = catCourses.filter(c => c.type === 'checkpoint' || (!/final/i.test(c.code) && c.type !== 'final'));
@@ -256,14 +256,14 @@
 
         const certBadgeHtml =
           certifiedCount > 0
-            ? `<span class="score-pill good">🏆 ${certifiedCount}/${catCourses.length} validé(s)</span>`
+            ? `<span class="score-pill good">${certifiedCount}/${catCourses.length} validé(s)</span>`
             : '';
 
         return `
-          <article class="category-hero-card" data-category-id="${escapeHtml(cat.id)}" style="animation-delay: ${idx * 0.08}s;">
+          <article class="category-hero-card" data-category-id="${escapeHtml(cat.id)}">
             <div>
               <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem; flex-wrap:wrap;">
-                <span class="course-tag" style="margin-bottom:0.35rem;">${escapeHtml(cat.badge || cat.shortName || cat.name)}</span>
+                <span class="course-tag" style="margin-bottom:0.25rem;">${escapeHtml(cat.badge || cat.shortName || cat.name)}</span>
                 ${certBadgeHtml}
               </div>
               <h2 class="category-hero-title">${escapeHtml(cat.name)}</h2>
@@ -271,21 +271,814 @@
               <p class="category-hero-desc">${escapeHtml(cat.description || '')}</p>
 
               <div class="category-metrics-row">
-                <span class="metric-chip accent">🏆 ${finalExams.length} Final Exam</span>
-                <span class="metric-chip">📍 ${checkpoints.length > 0 ? `${checkpoints.length} Checkpoints` : 'Checkpoints à venir'}</span>
-                <span class="metric-chip">❓ ${totalQuestions} Questions</span>
-                <span class="metric-chip">📚 Cours &amp; Schémas Interactifs</span>
+                <span class="metric-chip accent">${finalExams.length} Final Exam</span>
+                <span class="metric-chip">${checkpoints.length > 0 ? `${checkpoints.length} Checkpoints` : 'Checkpoints à venir'}</span>
+                <span class="metric-chip">${totalQuestions} Questions</span>
+                <span class="metric-chip">Notions &amp; Schémas</span>
               </div>
             </div>
 
             <div class="category-card-footer">
-              <span>Explorer ${escapeHtml(cat.shortName || cat.name)} (Checkpoints, Cours &amp; Final Exam)</span>
+              <span>Ouvrir le parcours ${escapeHtml(cat.shortName || cat.name)}</span>
               <span class="course-arrow">&rarr;</span>
             </div>
           </article>
         `;
       })
       .join('');
+  }
+
+  async function renderHomeView() {
+    state.session = null;
+    await loadCatalog();
+    showView('view-home', 'home');
+
+    const container = document.getElementById('home-hub-content');
+    if (!container) return;
+
+    container.innerHTML = `
+      <div class="home-chill-intro">
+        <span class="home-chill-badge">CCNA &amp; CCNP</span>
+        <h1>Ton espace pour réviser le réseau simplement.</h1>
+        <p>
+          Pas besoin de tout apprendre par cœur d'un coup. Choisis par quoi tu veux commencer aujourd'hui : comprendre une notion, taper quelques commandes ou faire une série de quizz.
+        </p>
+      </div>
+
+      <div class="pillars-grid">
+        <article class="pillar-card" data-goto="#/notions">
+          <div>
+            <div class="pillar-top">
+              <span class="pillar-index">01 &bull; Cours</span>
+              <svg class="pillar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
+            </div>
+            <h2>Notions &amp; Fiches</h2>
+            <p>Des résumés clairs avec des mots simples et des schémas visuels pour vraiment comprendre chaque chapitre avant de te tester.</p>
+          </div>
+          <div class="pillar-footer">
+            <span>Lire les fiches</span>
+            <span class="course-arrow">&rarr;</span>
+          </div>
+        </article>
+
+        <article class="pillar-card" data-goto="#/simulator">
+          <div>
+            <div class="pillar-top">
+              <span class="pillar-index">02 &bull; Pratique</span>
+              <svg class="pillar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><polyline points="4 17 10 11 4 5"></polyline><line x1="12" y1="19" x2="20" y2="19"></line></svg>
+            </div>
+            <h2>Simulateur</h2>
+            <p>Un terminal directement dans le navigateur avec de petits exercices guidés pour pratiquer les commandes à ton rythme.</p>
+          </div>
+          <div class="pillar-footer">
+            <span>Tester des commandes</span>
+            <span class="course-arrow">&rarr;</span>
+          </div>
+        </article>
+
+        <article class="pillar-card" data-goto="#/quizzes">
+          <div>
+            <div class="pillar-top">
+              <span class="pillar-index">03 &bull; Entraînement</span>
+              <svg class="pillar-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>
+            </div>
+            <h2>Quizz &amp; Examens</h2>
+            <p>Des petites séries de 10 questions pour t'entraîner régulièrement et un mode examen blanc pour suivre ta progression.</p>
+          </div>
+          <div class="pillar-footer">
+            <span>Faire un quizz</span>
+            <span class="course-arrow">&rarr;</span>
+          </div>
+        </article>
+      </div>
+    `;
+
+    container.querySelectorAll('[data-goto]').forEach(card => {
+      card.addEventListener('click', () => {
+        window.location.hash = card.dataset.goto;
+      });
+    });
+  }
+
+  // =========================================================================
+  // VUE 2 : NOTIONS IMPORTANTES (Aide-Mémoire Commandes IOS + Fiches de Cours)
+  // =========================================================================
+
+  async function renderNotionsView(initialSubTab = 'commands') {
+    state.session = null;
+    const catalog = await loadCatalog();
+    showView('view-notions', 'notions');
+
+    const container = document.getElementById('notions-hub-content');
+    if (!container) return;
+
+    const guides = window.__STUDY_GUIDES__ || {};
+    const cheatsheet = window.__IOS_SIMULATOR__?.CLI_CHEATSHEET || [];
+
+    let activeSubTab = initialSubTab;
+    let selectedCmdCat = 'all';
+    let cmdQuery = '';
+
+    const allDefinitions = [];
+    catalog.courses.forEach(course => {
+      const g = guides[course.id];
+      if (g && Array.isArray(g.definitions)) {
+        g.definitions.forEach(d => {
+          allDefinitions.push({
+            term: d.term,
+            simple: d.simple,
+            courseId: course.id,
+            courseCode: course.code || course.categoryName,
+            courseTitle: g.title
+          });
+        });
+      }
+    });
+
+    const renderViewContent = () => {
+      if (activeSubTab === 'commands') {
+        const q = cmdQuery.trim().toLowerCase();
+        const filteredModules = cheatsheet
+          .filter(mod => selectedCmdCat === 'all' || mod.id === selectedCmdCat)
+          .map(mod => {
+            const cards = mod.cards.filter(
+              c => !q || c.title.toLowerCase().includes(q) || c.goal.toLowerCase().includes(q) || c.code.toLowerCase().includes(q)
+            );
+            return { ...mod, cards };
+          })
+          .filter(mod => mod.cards.length > 0);
+
+        const modulesHtml = filteredModules.length
+          ? filteredModules
+              .map(
+                mod => `
+                <div class="cmd-module-section">
+                  <div class="cmd-module-header">
+                    <div>
+                      <span class="course-tag" style="margin-bottom:0.2rem;">${escapeHtml(mod.badge)}</span>
+                      <h2 class="cmd-module-title">${escapeHtml(mod.title)}</h2>
+                    </div>
+                    <button type="button" class="btn btn-secondary" data-practice-tp="${mod.tpIndex}">
+                      S'entraîner sur ce TP dans le Simulateur &rarr;
+                    </button>
+                  </div>
+
+                  <div class="cmd-cards-grid">
+                    ${mod.cards
+                      .map(
+                        card => `
+                        <article class="cmd-card">
+                          <div>
+                            <div class="cmd-card-top">
+                              <h3>${escapeHtml(card.title)}</h3>
+                              <button type="button" class="tp-hint-btn" data-copy-cmd="${escapeHtml(card.code)}">Copier</button>
+                            </div>
+                            <p class="cmd-card-goal">${escapeHtml(card.goal)}</p>
+                          </div>
+                          <div class="exhibit-block exhibit-terminal" style="margin:0;">
+                            <pre class="exhibit-pre">${escapeHtml(card.code)}</pre>
+                          </div>
+                        </article>
+                      `
+                      )
+                      .join('')}
+                  </div>
+                </div>
+              `
+              )
+              .join('')
+          : `<div class="empty-category">Aucune commande trouvée pour « ${escapeHtml(cmdQuery)} ».</div>`;
+
+        document.getElementById('notions-dynamic-body').innerHTML = `
+          <div class="notions-toolbar">
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <button type="button" class="sim-pill-btn ${selectedCmdCat === 'all' ? 'active' : ''}" data-cmd-cat="all">Tous les modules</button>
+              ${cheatsheet
+                .map(
+                  m => `
+                  <button type="button" class="sim-pill-btn ${selectedCmdCat === m.id ? 'active' : ''}" data-cmd-cat="${escapeHtml(m.id)}">
+                    ${escapeHtml(m.badge)}
+                  </button>
+                `
+                )
+                .join('')}
+            </div>
+            <input
+              type="search"
+              id="cmd-search-input"
+              class="notions-search-input"
+              style="max-width:340px;"
+              value="${escapeHtml(cmdQuery)}"
+              placeholder="Filtrer une commande (ex: ospf, ssh, vlan, nat, ipsec, gre, vrf...)"
+            />
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:2rem;">
+            ${modulesHtml}
+          </div>
+        `;
+
+        document.querySelectorAll('[data-cmd-cat]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedCmdCat = btn.dataset.cmdCat;
+            renderViewContent();
+          });
+        });
+
+        const cmdSearchEl = document.getElementById('cmd-search-input');
+        cmdSearchEl?.addEventListener('input', () => {
+          cmdQuery = cmdSearchEl.value;
+          const pos = cmdSearchEl.selectionStart;
+          renderViewContent();
+          const newInput = document.getElementById('cmd-search-input');
+          if (newInput) {
+            newInput.focus();
+            newInput.setSelectionRange(pos, pos);
+          }
+        });
+
+        document.querySelectorAll('[data-copy-cmd]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            navigator.clipboard?.writeText(btn.dataset.copyCmd);
+            const orig = btn.textContent;
+            btn.textContent = 'Copié !';
+            setTimeout(() => { btn.textContent = orig; }, 1200);
+          });
+        });
+
+        document.querySelectorAll('[data-practice-tp]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.pendingTpIndex = parseInt(btn.dataset.practiceTp, 10) || 0;
+            window.location.hash = '#/simulator';
+          });
+        });
+        return;
+      }
+
+      // Onglet 2 : Fiches de cours théoriques & Glossaire
+      const cardsHtml = catalog.courses
+        .filter(c => Boolean(guides[c.id]))
+        .map(course => {
+          const g = guides[course.id];
+          const defCount = (g.definitions || []).length;
+          const secCount = (g.sections || []).length;
+          return `
+            <article class="course-card" data-open-study="${escapeHtml(course.id)}">
+              <div>
+                <span class="course-tag">${escapeHtml(course.categoryName)} &bull; ${escapeHtml(course.code)}</span>
+                <h3>${escapeHtml(g.title)}</h3>
+                <p class="course-sub" style="margin-bottom:0.75rem;">${escapeHtml(g.intro || '')}</p>
+                <div class="category-metrics-row">
+                  <span class="metric-chip accent">${defCount} Définitions</span>
+                  <span class="metric-chip">${secCount} Fiches synthétiques</span>
+                  <span class="metric-chip">Schéma interactif</span>
+                </div>
+              </div>
+              <div class="course-card-actions">
+                <span style="font-size:0.84rem; font-weight:600; color:var(--text-main);">Ouvrir la fiche de notions &amp; le schéma</span>
+                <span class="course-arrow">&rarr;</span>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      document.getElementById('notions-dynamic-body').innerHTML = `
+        <div class="notions-toolbar">
+          <input
+            type="search"
+            id="notions-search-input"
+            class="notions-search-input"
+            placeholder="Rechercher un terme ou concept théorique (ex: VLAN, CEF, OSPF, BGP, LISP, TACACS+, VRF, ARP...)"
+          />
+        </div>
+
+        <div id="notions-search-results" style="margin-bottom: 2rem;"></div>
+
+        <div class="eyebrow" style="margin-bottom:0.5rem;">FICHES DE COURS &amp; SCHÉMAS PAR MODULE</div>
+        <div class="courses-grid">
+          ${cardsHtml}
+        </div>
+      `;
+
+      const searchInput = document.getElementById('notions-search-input');
+      const resultsBox = document.getElementById('notions-search-results');
+
+      const renderGlossaryFilter = query => {
+        const q = query.trim().toLowerCase();
+        const matched = q
+          ? allDefinitions.filter(d => d.term.toLowerCase().includes(q) || d.simple.toLowerCase().includes(q) || d.courseTitle.toLowerCase().includes(q))
+          : allDefinitions.slice(0, 8);
+
+        const headerLabel = q
+          ? `${matched.length} définition(s) trouvée(s) pour « ${escapeHtml(query)} »`
+          : `Aperçu du glossaire (${allDefinitions.length} définitions — tapez un mot ci-dessus pour filtrer)`;
+
+        resultsBox.innerHTML = `
+          <div class="section-label">${headerLabel}</div>
+          <div class="definitions-grid">
+            ${
+              matched.length
+                ? matched
+                    .map(
+                      d => `
+                      <div class="def-card" style="cursor:pointer;" data-open-study="${escapeHtml(d.courseId)}">
+                        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; margin-bottom:0.3rem;">
+                          <div class="def-term" style="margin:0;">${escapeHtml(d.term)}</div>
+                          <span class="metric-chip" style="font-size:0.66rem; padding:0.1rem 0.4rem;">${escapeHtml(d.courseCode)}</span>
+                        </div>
+                        <p class="def-simple">${escapeHtml(d.simple)}</p>
+                      </div>
+                    `
+                    )
+                    .join('')
+                : `<div class="empty-category" style="grid-column:1/-1;">Aucun terme trouvé pour cette recherche.</div>`
+            }
+          </div>
+        `;
+
+        resultsBox.querySelectorAll('[data-open-study]').forEach(el => {
+          el.addEventListener('click', () => {
+            goToCourseDashboard(el.dataset.openStudy, 'study');
+          });
+        });
+      };
+
+      renderGlossaryFilter('');
+      searchInput?.addEventListener('input', () => renderGlossaryFilter(searchInput.value));
+
+      document.querySelectorAll('.course-card[data-open-study]').forEach(card => {
+        card.addEventListener('click', () => {
+          goToCourseDashboard(card.dataset.openStudy, 'study');
+        });
+      });
+    };
+
+    container.innerHTML = `
+      <div class="page-intro">
+        <div>
+          <div class="eyebrow">01 // NOTIONS, FICHES &amp; COMMANDES CISCO IOS</div>
+          <h1>Aide-Mémoire Commandes &amp; Fiches de Cours</h1>
+          <p class="page-intro-sub">Retrouvez toutes les commandes essentielles (CCNA 1, 2, 3 &amp; CCNP) ainsi que les fiches théoriques et schémas interactifs.</p>
+        </div>
+
+        <div class="course-mode-tabs">
+          <button type="button" class="course-mode-tab ${activeSubTab === 'commands' ? 'active' : ''}" id="btn-notions-tab-cmds">
+            Aide-Mémoire Commandes IOS
+          </button>
+          <button type="button" class="course-mode-tab ${activeSubTab === 'theory' ? 'active' : ''}" id="btn-notions-tab-theory">
+            Fiches de Cours &amp; Glossaire
+          </button>
+        </div>
+      </div>
+
+      <div id="notions-dynamic-body"></div>
+    `;
+
+    document.getElementById('btn-notions-tab-cmds').addEventListener('click', () => {
+      activeSubTab = 'commands';
+      document.getElementById('btn-notions-tab-cmds').classList.add('active');
+      document.getElementById('btn-notions-tab-theory').classList.remove('active');
+      renderViewContent();
+    });
+
+    document.getElementById('btn-notions-tab-theory').addEventListener('click', () => {
+      activeSubTab = 'theory';
+      document.getElementById('btn-notions-tab-theory').classList.add('active');
+      document.getElementById('btn-notions-tab-cmds').classList.remove('active');
+      renderViewContent();
+    });
+
+    renderViewContent();
+  }
+
+  // =========================================================================
+  // VUE 3 : SIMULATEUR CISCO IOS CLI & INFRA MULTI-ÉQUIPEMENTS (PACKET TRACER)
+  // =========================================================================
+
+  function getDeviceSvgIcon(kind) {
+    if (kind === 'router') {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8M12 8v8M9.5 9.5l5 5M14.5 9.5l-5 5"></path></svg>`;
+    }
+    if (kind === 'pc') {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="3" width="20" height="14" rx="2"></rect><line x1="8" y1="21" x2="16" y2="21"></line><line x1="12" y1="17" x2="12" y2="21"></line></svg>`;
+    }
+    return `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="2"></rect><path d="M7 10l-2 2 2 2M17 10l2 2-2 2M10 12h4"></path></svg>`;
+  }
+
+  function renderSimulatorView() {
+    state.session = null;
+    showView('view-simulator', 'simulator');
+
+    const container = document.getElementById('simulator-hub-content');
+    const simEngine = window.__IOS_SIMULATOR__;
+    if (!container || !simEngine) return;
+
+    const tpList = simEngine.TP_CATALOG;
+    let currentTpIdx = 0;
+    let networkState = null;
+    let activeDeviceId = null;
+    const revealedHints = new Set();
+
+    const renderTpTabs = () => {
+      const strip = document.getElementById('tp-selector-strip');
+      if (!strip) return;
+      const savedDone = simEngine.loadTpProgress();
+
+      strip.innerHTML = tpList
+        .map((tp, idx) => {
+          const isDone = Boolean(savedDone[tp.id]);
+          return `
+            <button type="button" class="tp-tab-btn ${idx === currentTpIdx ? 'active' : ''}" data-tp-idx="${idx}">
+              <div class="tp-tab-top">
+                <span class="tp-tab-num">${escapeHtml(tp.number)}</span>
+                ${isDone ? `<span class="tp-tab-done">100%</span>` : ''}
+              </div>
+              <span class="tp-tab-title">${escapeHtml(tp.title)}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      strip.querySelectorAll('[data-tp-idx]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          loadTp(parseInt(btn.dataset.tpIdx, 10));
+        });
+      });
+    };
+
+    const renderTopologyCanvas = () => {
+      const tp = tpList[currentTpIdx];
+      const canvas = document.getElementById('pt-canvas');
+      const devTabs = document.getElementById('cli-device-tabs');
+      if (!canvas) return;
+
+      // Construire la chaîne visuelle : Équipement 1 ── Lien 1 ── Équipement 2 (── Lien 2 ── Équipement 3)
+      const pieces = [];
+      tp.devices.forEach((dev, idx) => {
+        const devState = networkState[dev.id];
+        const isActive = dev.id === activeDeviceId;
+        pieces.push(`
+          <div class="pt-device-node ${isActive ? 'active' : ''}" data-select-dev="${escapeHtml(dev.id)}">
+            <div class="pt-device-icon">${getDeviceSvgIcon(dev.kind)}</div>
+            <div class="pt-device-name">${escapeHtml(devState.hostname)}</div>
+            <div class="pt-device-model">${escapeHtml(dev.label)}</div>
+            <span class="pt-device-active-tag">${isActive ? 'Console ouverte' : 'Cliquer pour configurer'}</span>
+          </div>
+        `);
+
+        if (idx < tp.devices.length - 1) {
+          const link = tp.links[idx] || tp.links[0];
+          const lState = simEngine.getLinkVisualState(tp, networkState, link);
+          pieces.push(`
+            <div class="pt-cable-segment">
+              <span class="pt-cable-badge ${lState.status}">${escapeHtml(lState.badge)}</span>
+              <div class="pt-cable-line ${lState.status}">
+                <span class="pt-led ${lState.status}"></span>
+                <span class="pt-led ${lState.status}"></span>
+              </div>
+              <span class="pt-cable-label">${escapeHtml(link.label)}</span>
+            </div>
+          `);
+        }
+      });
+
+      canvas.innerHTML = pieces.join('');
+
+      if (devTabs) {
+        devTabs.innerHTML = tp.devices
+          .map(dev => {
+            const devState = networkState[dev.id];
+            return `
+              <button type="button" class="cli-dev-tab ${dev.id === activeDeviceId ? 'active' : ''}" data-select-dev="${escapeHtml(dev.id)}">
+                ${escapeHtml(devState.hostname)} (${escapeHtml(dev.id)})
+              </button>
+            `;
+          })
+          .join('');
+
+        devTabs.querySelectorAll('[data-select-dev]').forEach(btn => {
+          btn.addEventListener('click', () => selectDevice(btn.dataset.selectDev));
+        });
+      }
+
+      canvas.querySelectorAll('[data-select-dev]').forEach(node => {
+        node.addEventListener('click', () => selectDevice(node.dataset.selectDev));
+      });
+    };
+
+    const selectDevice = devId => {
+      if (!networkState[devId]) return;
+      activeDeviceId = devId;
+      const devState = networkState[devId];
+      const tp = tpList[currentTpIdx];
+      const devMeta = tp.devices.find(d => d.id === devId);
+
+      renderTopologyCanvas();
+
+      document.getElementById('cli-title-host').textContent = `${devMeta?.label || devId} — ${devState.model}`;
+      document.getElementById('cli-prompt-label').textContent = simEngine.getPromptString(devState);
+
+      const out = document.getElementById('cli-output-area');
+      out.textContent = devState.consoleLog;
+      out.scrollTop = out.scrollHeight;
+    };
+
+    const evaluateAndRenderTasks = () => {
+      const tp = tpList[currentTpIdx];
+      const tasksBox = document.getElementById('tp-tasks-list');
+      const progressPctEl = document.getElementById('tp-progress-pct');
+      const progressFillEl = document.getElementById('tp-progress-fill');
+      if (!tasksBox) return;
+
+      let doneCount = 0;
+      const tasksHtml = tp.tasks
+        .map((task, i) => {
+          const isOk = Boolean(task.check(networkState));
+          if (isOk) doneCount++;
+          const showHint = revealedHints.has(task.id);
+          return `
+            <div class="tp-task-card ${isOk ? 'done' : ''}">
+              <div class="tp-task-top">
+                <div class="tp-task-title-row">
+                  <span class="tp-task-badge">${isOk ? '[OK]' : `[0${i + 1}]`}</span>
+                  <span>
+                    <strong style="color:var(--accent); font-family:'JetBrains Mono',monospace; font-size:0.76rem; cursor:pointer;" data-jump-dev="${escapeHtml(task.device)}">[${escapeHtml(task.device)}]</strong>
+                    ${escapeHtml(task.title)}
+                  </span>
+                </div>
+                <button type="button" class="tp-hint-btn" data-toggle-hint="${escapeHtml(task.id)}">
+                  ${showHint ? 'Masquer' : 'Indice'}
+                </button>
+              </div>
+              <p class="tp-task-detail">${escapeHtml(task.detail)}</p>
+              ${showHint ? `<div class="tp-hint-box">${escapeHtml(task.hint)}</div>` : ''}
+            </div>
+          `;
+        })
+        .join('');
+
+      tasksBox.innerHTML = tasksHtml;
+
+      const pct = Math.round((doneCount / tp.tasks.length) * 100);
+      if (progressPctEl) {
+        progressPctEl.textContent = `${doneCount}/${tp.tasks.length} (${pct}%)`;
+        progressPctEl.className = `score-pill ${pct === 100 ? 'good' : ''}`;
+      }
+      if (progressFillEl) {
+        progressFillEl.style.width = `${pct}%`;
+      }
+
+      if (pct === 100) {
+        simEngine.saveTpCompleted(tp.id);
+        renderTpTabs();
+      }
+
+      tasksBox.querySelectorAll('[data-toggle-hint]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tid = btn.dataset.toggleHint;
+          if (revealedHints.has(tid)) revealedHints.delete(tid);
+          else revealedHints.add(tid);
+          evaluateAndRenderTasks();
+        });
+      });
+
+      tasksBox.querySelectorAll('[data-jump-dev]').forEach(el => {
+        el.addEventListener('click', () => selectDevice(el.dataset.jumpDev));
+      });
+    };
+
+    const loadTp = idx => {
+      currentTpIdx = idx;
+      const tp = tpList[idx];
+      networkState = simEngine.createNetworkState(tp);
+      activeDeviceId = tp.devices[0].id;
+      revealedHints.clear();
+
+      renderTpTabs();
+
+      document.getElementById('tp-sheet-level').textContent = `${tp.number} // ${tp.level}`;
+      document.getElementById('tp-sheet-title').textContent = tp.title;
+      document.getElementById('tp-sheet-context').textContent = tp.context;
+
+      const addrBody = document.getElementById('tp-addr-tbody');
+      if (addrBody) {
+        addrBody.innerHTML = (tp.topologyTable || [])
+          .map(
+            row => `
+            <tr>
+              <td><strong>${escapeHtml(row.dev)}</strong></td>
+              <td>${escapeHtml(row.iface)}</td>
+              <td>${escapeHtml(row.ip)}<br/><span style="color:var(--text-muted);">${escapeHtml(row.note)}</span></td>
+            </tr>
+          `
+          )
+          .join('');
+      }
+
+      selectDevice(activeDeviceId);
+      evaluateAndRenderTasks();
+    };
+
+    const runCommandInConsole = cmdText => {
+      const devState = networkState[activeDeviceId];
+      if (!devState) return;
+
+      const out = document.getElementById('cli-output-area');
+      const promptBefore = simEngine.getPromptString(devState);
+
+      if (cmdText.trim().toLowerCase() === 'clear') {
+        devState.consoleLog = '';
+        out.textContent = '';
+        return;
+      }
+
+      devState.history.unshift(cmdText);
+      devState.histIdx = -1;
+
+      const response = simEngine.processDeviceCommand(networkState, devState, cmdText);
+      devState.consoleLog += `\n${promptBefore} ${cmdText}`;
+      if (response) {
+        devState.consoleLog += `\n${response}`;
+      }
+      out.textContent = devState.consoleLog;
+      document.getElementById('cli-prompt-label').textContent = simEngine.getPromptString(devState);
+      out.scrollTop = out.scrollHeight;
+
+      renderTopologyCanvas();
+      evaluateAndRenderTasks();
+    };
+
+    container.innerHTML = `
+      <div class="page-intro" style="margin-bottom:1.15rem;">
+        <div>
+          <div class="eyebrow">02 // TOPOLOGIE PACKET TRACER &amp; CONSOLE MULTI-ÉQUIPEMENTS</div>
+          <h1>Travaux Pratiques Réseau Multi-Équipements</h1>
+          <p class="page-intro-sub">Cliquez sur n'importe quel routeur, switch ou PC de l'infrastructure pour basculer sur sa console et configurer le réseau de bout en bout.</p>
+        </div>
+      </div>
+
+      <div class="tp-selector-strip" id="tp-selector-strip"></div>
+
+      <!-- Topologie Interactive Packet Tracer -->
+      <div class="pt-topology-card">
+        <div class="pt-topology-header">
+          <div class="eyebrow" style="margin:0;">SCHÉMA DE L'INFRASTRUCTURE (CLIQUEZ SUR UN ÉQUIPEMENT POUR OUVRIR SA CONSOLE)</div>
+          <div class="pt-legend">
+            <span><i class="pt-led up"></i>Lien UP / Protocole OK</span>
+            <span><i class="pt-led warn"></i>Négociation / Mismatch</span>
+            <span><i class="pt-led down"></i>Shutdown / Down</span>
+          </div>
+        </div>
+        <div class="pt-canvas" id="pt-canvas"></div>
+      </div>
+
+      <div class="simulator-grid">
+        <!-- Colonne Gauche : Énoncé du TP, Table d'adressage & Tâches -->
+        <aside class="tp-instructions-card">
+          <div>
+            <div class="tp-header-top">
+              <span class="course-tag" id="tp-sheet-level" style="margin:0;">TP 01</span>
+              <span class="score-pill" id="tp-progress-pct">0/4 (0%)</span>
+            </div>
+            <h2 class="tp-sheet-title" id="tp-sheet-title"></h2>
+            <div class="progress-line" style="margin: 0.55rem 0 0.75rem;">
+              <div class="progress-line-fill" id="tp-progress-fill" style="width: 0%;"></div>
+            </div>
+            <p class="tp-sheet-context" id="tp-sheet-context"></p>
+          </div>
+
+          <div>
+            <div class="eyebrow" style="margin-bottom:0.4rem;">TABLE D'ADRESSAGE DE L'INFRASTRUCTURE</div>
+            <div class="tp-addr-table-wrap">
+              <table class="tp-addr-table">
+                <thead>
+                  <tr>
+                    <th>Équipement</th>
+                    <th>Interface</th>
+                    <th>Configuration</th>
+                  </tr>
+                </thead>
+                <tbody id="tp-addr-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <div class="eyebrow" style="margin-bottom:0.45rem;">TÂCHES À RÉALISER SUR L'INFRA</div>
+            <div class="tp-tasks-list" id="tp-tasks-list"></div>
+          </div>
+        </aside>
+
+        <!-- Colonne Droite : Console Multi-Équipements -->
+        <div class="cli-console-card">
+          <div class="cli-console-header">
+            <div class="cli-console-title">
+              <span class="cli-status-dot"></span>
+              <span id="cli-title-host">Cisco IOS-XE — Console</span>
+            </div>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+              <button type="button" class="cli-quick-btn" id="btn-cli-show-run" title="Exécuter show running-config">sh run</button>
+              <button type="button" class="cli-quick-btn" id="btn-cli-show-ip" title="Exécuter show ip interface brief">sh ip int br</button>
+              <button type="button" class="cli-quick-btn" id="btn-cli-help">? Aide</button>
+              <button type="button" class="cli-quick-btn" id="btn-cli-clear">Effacer</button>
+              <button type="button" class="cli-quick-btn" id="btn-cli-reset">Réinitialiser Infra</button>
+            </div>
+          </div>
+
+          <!-- Onglets des équipements de la topologie -->
+          <div class="cli-device-tabs" id="cli-device-tabs"></div>
+
+          <div class="cli-subbar">
+            <span>Cliquez sur un équipement du schéma ou un onglet ci-dessus pour changer de terminal</span>
+            <span>[Tab] Compléter &bull; [?] Aide</span>
+          </div>
+
+          <div class="cli-output-area" id="cli-output-area"></div>
+
+          <form class="cli-input-bar" id="cli-form" autocomplete="off">
+            <span class="cli-prompt-label" id="cli-prompt-label">Router&gt;</span>
+            <input
+              type="text"
+              id="cli-command-input"
+              class="cli-command-input"
+              placeholder="Tapez votre commande Cisco IOS (ou ping / ipconfig sur PC) puis Entrée..."
+            />
+          </form>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('btn-cli-help').addEventListener('click', () => runCommandInConsole('?'));
+    document.getElementById('btn-cli-clear').addEventListener('click', () => runCommandInConsole('clear'));
+    document.getElementById('btn-cli-reset').addEventListener('click', () => loadTp(currentTpIdx));
+    document.getElementById('btn-cli-show-run').addEventListener('click', () => {
+      const dev = networkState[activeDeviceId];
+      if (!dev) return;
+      if (dev.kind === 'pc') {
+        runCommandInConsole('ipconfig');
+      } else {
+        runCommandInConsole(dev.cliMode.startsWith('config') ? 'do show running-config' : 'show running-config');
+      }
+    });
+    document.getElementById('btn-cli-show-ip').addEventListener('click', () => {
+      const dev = networkState[activeDeviceId];
+      if (!dev) return;
+      if (dev.kind === 'pc') {
+        runCommandInConsole('ipconfig');
+      } else {
+        runCommandInConsole(dev.cliMode.startsWith('config') ? 'do show ip interface brief' : 'show ip interface brief');
+      }
+    });
+
+    const inputEl = document.getElementById('cli-command-input');
+    document.getElementById('cli-form').addEventListener('submit', e => {
+      e.preventDefault();
+      const val = inputEl.value;
+      inputEl.value = '';
+      if (val.trim()) runCommandInConsole(val);
+    });
+
+    inputEl.addEventListener('keydown', e => {
+      const dev = networkState[activeDeviceId];
+      if (!dev) return;
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        inputEl.value = simEngine.autocompleteIosInput(dev, inputEl.value);
+      } else if (e.key === 'ArrowUp' && dev.history.length > 0) {
+        e.preventDefault();
+        dev.histIdx = Math.min(dev.histIdx + 1, dev.history.length - 1);
+        inputEl.value = dev.history[dev.histIdx];
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (dev.histIdx > 0) {
+          dev.histIdx--;
+          inputEl.value = dev.history[dev.histIdx];
+        } else {
+          dev.histIdx = -1;
+          inputEl.value = '';
+        }
+      }
+    });
+
+    const startIdx = typeof state.pendingTpIndex === 'number' ? state.pendingTpIndex : 0;
+    state.pendingTpIndex = null;
+    loadTp(startIdx);
+  }
+
+  // =========================================================================
+  // VUE 4 : PORTAIL QUIZZ & EXAMENS (Sélection du Parcours CCNP V9 / CCNA 1)
+  // =========================================================================
+
+  async function renderQuizzesHubView() {
+    state.session = null;
+    const catalog = await loadCatalog();
+    showView('view-quizzes', 'quizzes');
+
+    const gridEl = document.getElementById('categories-home-grid');
+    if (!gridEl) return;
+
+    gridEl.innerHTML = buildCategoryCardsHtml(catalog);
 
     gridEl.querySelectorAll('.category-hero-card').forEach(card => {
       card.addEventListener('click', () => {
@@ -295,7 +1088,7 @@
   }
 
   // =========================================================================
-  // VUE 1-BIS : Page d'un Parcours (Checkpoints + Final Exam séparés)
+  // VUE 4-BIS : Page d'un Parcours (Checkpoints + Final Exam séparés)
   // =========================================================================
 
   function buildCourseCardHtml(course, idx, isFinal = false) {
@@ -304,11 +1097,11 @@
     const hasGuide = Boolean(window.__STUDY_GUIDES__?.[course.id]);
     const certBadge =
       cProg.examMode && cProg.examMode.bestPercent >= PASSING_PERCENT
-        ? `<span class="score-pill good" style="margin-left:0.5rem;">🏆 ${cProg.examMode.bestPercent}%</span>`
+        ? `<span class="score-pill good" style="margin-left:0.5rem;">Certifié ${cProg.examMode.bestPercent}%</span>`
         : '';
 
     return `
-      <article class="course-card ${isFinal ? 'final-exam-card' : ''}" data-course-id="${escapeHtml(course.id)}" style="animation-delay: ${idx * 0.05}s;">
+      <article class="course-card ${isFinal ? 'final-exam-card' : ''}" data-course-id="${escapeHtml(course.id)}">
         <div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:0.5rem;">
             <span class="course-tag">${escapeHtml(course.code || course.categoryName)}</span>
@@ -317,18 +1110,18 @@
           <h3>${escapeHtml(course.title)}</h3>
           <p class="course-sub">
             ${course.totalQuestions} questions &bull; ${quizCount} Quizz &bull; Mode Examen
-            ${hasGuide ? ' &bull; <strong>📚 Fiche de Cours</strong>' : ''}
+            ${hasGuide ? ' &bull; Fiche de notions incluse' : ''}
           </p>
         </div>
         <div class="course-card-actions">
           ${
             hasGuide
               ? `<button type="button" class="btn-card-study" data-study-course="${escapeHtml(course.id)}">
-                   📚 Cours &amp; Schémas
+                   Notions &amp; Schéma
                  </button>`
               : '<span></span>'
           }
-          <span style="font-size:0.88rem; font-weight:600; color:var(--accent); display:inline-flex; align-items:center; gap:0.35rem;">
+          <span style="font-size:0.84rem; font-weight:600; color:var(--text-main); display:inline-flex; align-items:center; gap:0.35rem;">
             Accéder aux Quizz <span class="course-arrow">&rarr;</span>
           </span>
         </div>
@@ -341,10 +1134,10 @@
     const catalog = await loadCatalog();
     const cat = catalog.categories.find(c => c.id === categoryId);
     if (!cat) {
-      return renderHomeView();
+      return renderQuizzesHubView();
     }
 
-    showView('view-category');
+    showView('view-category', 'quizzes');
 
     const catCourses = catalog.courses.filter(c => c.categoryId === cat.id);
     const finalExams = catCourses.filter(c => c.type === 'final' || /final/i.test(c.code));
@@ -358,35 +1151,31 @@
       ? `<div class="courses-grid">${checkpoints.map((c, i) => buildCourseCardHtml(c, i, false)).join('')}</div>`
       : `
         <div class="empty-category">
-          <h3 style="margin:0 0 0.45rem; color:var(--text-main); font-size:1.05rem;">📍 Checkpoints ${escapeHtml(cat.shortName || cat.name)} bientôt disponibles</h3>
+          <h3 style="margin:0 0 0.45rem; color:var(--text-main); font-size:1.02rem;">Checkpoints ${escapeHtml(cat.shortName || cat.name)} bientôt disponibles</h3>
           <p style="margin:0 0 1.1rem;">
-            Cette section accueillera prochainement les Checkpoints par modules (Modules 1–3, Modules 4–7, Modules 8–10, Modules 11–13, Modules 14–15, Modules 16–17) avec leurs fiches de cours dédiées. En attendant, la fiche de cours complète et les 156 questions sont disponibles dans le Final Exam ci-dessus !
+            Cette section accueillera prochainement les Checkpoints par modules (Modules 1–3, 4–7, 8–10, 11–13, 14–15, 16–17). En attendant, la fiche de notions complète et les 156 questions sont disponibles dans le Final Exam ci-dessus.
           </p>
-          <a href="#/request" class="btn btn-secondary">+ Proposer un lien de Checkpoint à ajouter</a>
+          <a href="#/request" class="btn btn-secondary">Proposer un lien de Checkpoint à ajouter</a>
         </div>
       `;
 
     const container = document.getElementById('category-dashboard-content');
     container.innerHTML = `
-      <a href="#/" class="back-link">&larr; Retour aux parcours (Accueil)</a>
+      <a href="#/quizzes" class="back-link">&larr; Retour aux parcours</a>
 
-      <div class="course-header" style="margin-bottom:2.2rem;">
+      <div class="course-header" style="margin-bottom:2rem;">
         <span class="course-tag">${escapeHtml(cat.badge || cat.shortName)}</span>
         <h1>${escapeHtml(cat.name)}</h1>
         <p class="page-intro-sub">${escapeHtml(cat.description || '')}</p>
       </div>
 
-      <div class="category-section-block">
-        <div class="category-section-header">
-          <h2 class="category-section-title">🏆 Examen Final du Cours (Final Exam)</h2>
-        </div>
+      <div class="category-section-block" style="margin-bottom:2.2rem;">
+        <div class="eyebrow">EXAMEN FINAL DU PARCOURS</div>
         ${finalHtml}
       </div>
 
       <div class="category-section-block">
-        <div class="category-section-header">
-          <h2 class="category-section-title">📍 Checkpoints par Modules (${checkpoints.length})</h2>
-        </div>
+        <div class="eyebrow">CHECKPOINTS PAR MODULES (${checkpoints.length})</div>
         ${checkpointsHtml}
       </div>
     `;
@@ -1345,7 +2134,7 @@ interface:
       .map(
         d => `
         <div class="def-card">
-          <div class="def-term">🔹 ${escapeHtml(d.term)}</div>
+          <div class="def-term">${escapeHtml(d.term)}</div>
           <p class="def-simple">${escapeHtml(d.simple)}</p>
         </div>
       `
@@ -1375,12 +2164,12 @@ interface:
 
         const ideaText = sec.idea || sec.summary || '';
         const ideaHtml = ideaText
-          ? `<div class="study-idea-box"><strong>💡 L'idée simple :</strong> ${escapeHtml(ideaText)}</div>`
+          ? `<div class="study-idea-box"><strong>Principe clé :</strong> ${escapeHtml(ideaText)}</div>`
           : '';
 
         const tipText = sec.tip || sec.examTip || '';
         const tipHtml = tipText
-          ? `<div class="study-exam-tip"><strong>⚠️ À retenir pour les questions :</strong> ${escapeHtml(tipText)}</div>`
+          ? `<div class="study-exam-tip"><strong>Point d'attention examen :</strong> ${escapeHtml(tipText)}</div>`
           : '';
 
         return `
@@ -1408,8 +2197,9 @@ interface:
           defsHtml
             ? `
               <div class="study-defs-section">
+                <div class="eyebrow">01 // GLOSSAIRE &amp; DÉFINITIONS</div>
                 <h3 class="section-label" style="font-size:1.05rem; color:var(--text-main); margin-bottom:0.85rem;">
-                  📖 1. Les Termes Clés Expliqués Simplement (C'est quoi ?)
+                  Les termes clés expliqués simplement
                 </h3>
                 <div class="definitions-grid">
                   ${defsHtml}
@@ -1420,30 +2210,34 @@ interface:
         }
 
         <div class="study-essentials-section">
+          <div class="eyebrow">02 // SYNTHÈSE THÉORIQUE</div>
           <h3 class="section-label" style="font-size:1.05rem; color:var(--text-main); margin-bottom:0.85rem;">
-            🎯 2. L'Essentiel à Comprendre pour les Questions
+            L'essentiel à comprendre pour les questions
           </h3>
-          <div style="display:flex; flex-direction:column; gap:1.35rem;">
+          <div style="display:flex; flex-direction:column; gap:1.15rem;">
             ${sectionsHtml}
           </div>
         </div>
 
         <div class="interactive-box" id="interactive-widget-box">
           <div class="interactive-header">
-            <h3 class="interactive-title">⚡ 3. ${escapeHtml(guide.interactiveTitle || 'Schéma Interactif')}</h3>
-            <span class="course-tag" style="margin:0;">Interactif • Cliquez pour tester</span>
+            <div>
+              <div class="eyebrow" style="margin-bottom:0.15rem;">03 // ARCHITECTURE &amp; SIMULATION</div>
+              <h3 class="interactive-title">${escapeHtml(guide.interactiveTitle || 'Schéma Interactif')}</h3>
+            </div>
+            <span class="course-tag" style="margin:0;">Interactif</span>
           </div>
           ${renderInteractiveWidgetHtml(guide.interactiveType)}
         </div>
 
         <div class="study-callout-box" style="margin-bottom:0;">
           <div>
-            <span class="study-callout-badge">Prêt à tester vos connaissances ?</span>
+            <span class="study-callout-badge">ENTRAÎNEMENT</span>
             <h2>Passer aux Quizz et au Mode Examen</h2>
             <p>Entraînez-vous maintenant sur les séries de 10 questions de ce module.</p>
           </div>
           <button type="button" class="btn btn-primary" id="btn-study-to-quizzes">
-            🎯 Aller aux Quizz &rarr;
+            Aller aux Quizz &rarr;
           </button>
         </div>
       </div>
@@ -1465,7 +2259,7 @@ interface:
     const studyGuide = window.__STUDY_GUIDES__?.[courseId] || null;
     const activeTab = subMode === 'study' && studyGuide ? 'study' : 'quizzes';
 
-    showView('view-course');
+    showView('view-course', activeTab === 'study' ? 'notions' : 'quizzes');
 
     const categoryId = courseMeta?.categoryId || courseData.categoryId || 'ccnp-v9';
     const categoryName = courseMeta?.categoryName || courseData.categoryName || 'Parcours';
@@ -1489,7 +2283,7 @@ interface:
       }
 
       quizCardsHtml.push(`
-        <div class="quiz-card" data-quiz-index="${i}" style="animation-delay: ${i * 0.04}s;">
+        <div class="quiz-card" data-quiz-index="${i}">
           <div>
             <h3>Quizz ${i + 1}</h3>
             <div class="quiz-range">Questions ${startIdx + 1} à ${endIdx}</div>
@@ -1505,7 +2299,7 @@ interface:
     const examStat = cProg.examMode;
     const examScoreBadge = examStat
       ? `<span class="score-pill ${examStat.bestPercent >= PASSING_PERCENT ? 'good' : 'mid'}" style="margin-right:0.5rem;">
-           ${examStat.bestPercent >= PASSING_PERCENT ? '🏆 Certifié' : 'Meilleur'} : ${examStat.bestScore}/${examStat.total} (${examStat.bestPercent}%)
+           ${examStat.bestPercent >= PASSING_PERCENT ? 'Certifié' : 'Meilleur'} : ${examStat.bestScore}/${examStat.total} (${examStat.bestPercent}%)
          </span>`
       : '';
 
@@ -1513,12 +2307,12 @@ interface:
       ? `
         <div class="study-callout-box">
           <div>
-            <span class="study-callout-badge">📚 Fiche de Cours &amp; Schéma Interactif</span>
-            <h2>Comprendre le Cours : ${escapeHtml(studyGuide.title)}</h2>
+            <span class="study-callout-badge">FICHE DE NOTIONS &amp; SCHÉMA INTERACTIF</span>
+            <h2>Comprendre le cours : ${escapeHtml(studyGuide.title)}</h2>
             <p>${escapeHtml(studyGuide.intro || studyGuide.subtitle || '')}</p>
           </div>
-          <button type="button" class="btn btn-secondary" id="btn-open-study-guide" style="border-color: rgba(16, 185, 129, 0.5); color: var(--success);">
-            📖 Voir le Cours &amp; Définitions &rarr;
+          <button type="button" class="btn btn-secondary" id="btn-open-study-guide">
+            Voir les notions &amp; définitions &rarr;
           </button>
         </div>
       `
@@ -1562,10 +2356,10 @@ interface:
             ? `
               <div class="course-mode-tabs">
                 <button type="button" class="course-mode-tab ${activeTab === 'quizzes' ? 'active' : ''}" id="tab-mode-quizzes">
-                  🎯 Quizz &amp; Examen (${totalQuestions} Q)
+                  Quizz &amp; Examen (${totalQuestions} Q)
                 </button>
                 <button type="button" class="course-mode-tab ${activeTab === 'study' ? 'active' : ''}" id="tab-mode-study">
-                  📚 Cours &amp; Schémas Interactifs
+                  Notions &amp; Schémas
                 </button>
               </div>
             `
@@ -2334,6 +3128,12 @@ interface:
     try {
       if (hash === '#/request') {
         renderRequestView(false);
+      } else if (hash === '#/notions') {
+        await renderNotionsView();
+      } else if (hash === '#/simulator') {
+        renderSimulatorView();
+      } else if (hash === '#/quizzes') {
+        await renderQuizzesHubView();
       } else if (hash.startsWith('#/category/')) {
         const categoryId = decodeURIComponent(hash.replace('#/category/', '').trim());
         await renderCategoryView(categoryId);

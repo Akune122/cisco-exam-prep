@@ -3,30 +3,40 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cisco Exam Prep</title>
+  <title>Cisco Exam Prep — Notions, Simulateur CLI & Quizz</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body>
-  <!-- Header épuré -->
+  <!-- Barre de navigation sobre & technique -->
   <header class="topbar">
     <div class="container topbar-inner">
-      <a href="#/" class="brand">
-        <span class="brand-dot"></span>
-        <span class="brand-title">Cisco Exam Prep</span>
-      </a>
+      <div class="topbar-left">
+        <a href="#/" class="brand">
+          <span class="brand-mark"></span>
+          <span class="brand-title">netprep</span>
+          <span class="brand-tag">cisco</span>
+        </a>
+
+        <nav class="main-nav" aria-label="Navigation principale">
+          <a href="#/" class="nav-link" data-nav="home">Accueil</a>
+          <a href="#/notions" class="nav-link" data-nav="notions">Notions</a>
+          <a href="#/simulator" class="nav-link" data-nav="simulator">Simulateur CLI</a>
+          <a href="#/quizzes" class="nav-link" data-nav="quizzes">Quizz &amp; Examens</a>
+        </nav>
+      </div>
 
       <div class="topbar-actions">
         <a href="#/request" class="btn-request-nav" id="nav-request-link">
-          + Demander un cours
+          Demander un module
         </a>
         <button type="button" class="btn-text" id="btn-reset-progress" title="Réinitialiser les scores">
           Réinitialiser
         </button>
         <button type="button" class="btn-icon" id="btn-theme-toggle" title="Changer de thème" aria-label="Changer de thème">
-          <svg class="icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="5"></circle>
             <line x1="12" y1="1" x2="12" y2="3"></line>
             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -37,7 +47,7 @@
             <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
             <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
           </svg>
-          <svg class="icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg class="icon-moon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
           </svg>
         </button>
@@ -46,40 +56,56 @@
   </header>
 
   <main class="main-content">
-    <!-- VUE 1 : Accueil (Sélection du Parcours : CCNP ENCOR v9, CCNA 1...) -->
+    <!-- VUE 1 : Page Principale (Hub des 3 fonctionnalités : Notions, Simulateur, Quizz) -->
     <section id="view-home" class="view active">
+      <div class="container" id="home-hub-content"></div>
+    </section>
+
+    <!-- VUE 2 : Notions importantes & Fiches de cours -->
+    <section id="view-notions" class="view">
+      <div class="container" id="notions-hub-content"></div>
+    </section>
+
+    <!-- VUE 3 : Simulateur Cisco IOS CLI & Scénarios de test -->
+    <section id="view-simulator" class="view">
+      <div class="container" id="simulator-hub-content"></div>
+    </section>
+
+    <!-- VUE 4 : Portail Quizz & Examens (Sélection du parcours CCNP V9 / CCNA 1) -->
+    <section id="view-quizzes" class="view">
       <div class="container">
         <div class="page-intro">
           <div>
-            <h1>Parcours &amp; Certifications Cisco</h1>
-            <p class="page-intro-sub">Choisissez une certification pour accéder à ses Checkpoints, fiches de cours interactives et Examen Final.</p>
+            <div class="eyebrow">ENTRAÎNEMENT &amp; CERTIFICATION</div>
+            <h1>Quizz &amp; Examens par Parcours</h1>
+            <p class="page-intro-sub">Sélectionnez un parcours pour accéder à son Examen Final et à ses Checkpoints thématiques.</p>
           </div>
         </div>
         <div class="categories-home-grid" id="categories-home-grid"></div>
       </div>
     </section>
 
-    <!-- VUE 1-BIS : Page d'un Parcours (Checkpoints + Final Exam) -->
+    <!-- VUE 4-BIS : Page d'un Parcours (Checkpoints + Final Exam) -->
     <section id="view-category" class="view">
       <div class="container" id="category-dashboard-content"></div>
     </section>
 
-    <!-- VUE 2 : Liste des Quizz & Fiche de Cours du Checkpoint / Examen -->
+    <!-- VUE 5 : Liste des Quizz & Fiche de Cours d'un Checkpoint / Examen -->
     <section id="view-course" class="view">
       <div class="container" id="course-dashboard-content"></div>
     </section>
 
-    <!-- VUE 3 : Question en cours -->
+    <!-- VUE 6 : Question en cours -->
     <section id="view-quiz" class="view">
       <div class="container container-narrow" id="quiz-session-content"></div>
     </section>
 
-    <!-- VUE 4 : Résultats -->
+    <!-- VUE 7 : Résultats -->
     <section id="view-results" class="view">
       <div class="container container-narrow" id="quiz-results-content"></div>
     </section>
 
-    <!-- VUE 5 : Demander l'ajout d'un cours -->
+    <!-- VUE 8 : Demander l'ajout d'un module -->
     <section id="view-request" class="view">
       <div class="container container-narrow" id="request-course-content"></div>
     </section>
@@ -105,6 +131,7 @@
 
   <script src="data/fallback-bundle.js"></script>
   <script src="data/study-guides.js"></script>
+  <script src="js/ios-simulator.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>
